@@ -22,6 +22,7 @@ export const health = {
         try {
           const res = await fetch(url, {
             redirect: 'manual',
+            headers: { 'user-agent': 'lens-healthcheck/1.0 (+https://lens.pyxis3.ai)' },
             signal: AbortSignal.timeout(config.healthTimeout),
             tls: { rejectUnauthorized: false },
           })
