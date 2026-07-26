@@ -4,7 +4,7 @@
 
 **Lightweight in-cluster observability for LLM &amp; AI/ML serving on Kubernetes.**
 
-LLM endpoint discovery · full resource browser · in-browser `kubectl exec` · service health board · host metrics &amp; alerts · nginx/WAF &amp; fail2ban security
+LLM endpoint discovery, full resource browser, in-browser `kubectl exec`, service health board, host metrics &amp; alerts, nginx/WAF &amp; fail2ban security
 
 [![Site](https://img.shields.io/badge/lens.pyxis3.ai-10b981?style=flat-square&logo=googlechrome&logoColor=white)](https://lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)
 [![Demo](https://img.shields.io/badge/demo-app.lens.pyxis3.ai-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](https://app.lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)
@@ -16,7 +16,7 @@ LLM endpoint discovery · full resource browser · in-browser `kubectl exec` · 
 
 <sub>
 
-[**What it does**](#what-it-does) · [**Why**](#why-this-exists) · [**Architecture**](#architecture) · [**Configuration**](#configuration) · [**Run locally**](#run-locally) · [**In cluster**](#run-in-cluster) · [**Where it fits**](#where-it-fits)
+[**What it does**](#what-it-does) | [**Why**](#why-this-exists) | [**Architecture**](#architecture) | [**Configuration**](#configuration) | [**Run locally**](#run-locally) | [**In cluster**](#run-in-cluster) | [**Where it fits**](#where-it-fits)
 
 </sub>
 
@@ -28,7 +28,7 @@ LLM endpoint discovery · full resource browser · in-browser `kubectl exec` · 
 
 A single Bun process, running inside the cluster, that serves a Vue 3 dashboard plus the REST/WebSocket APIs behind it. It is read-only by default and built for the operational pattern of running open-source LLM inference on Kubernetes (vLLM, TGI, llama.cpp, Ollama): discover every inference endpoint, browse and `kubectl exec` into workloads, watch host pressure and per-service health, and triage ingress/WAF/SSH security - all from the browser, with no Electron download, no metrics-server, and no separate auth proxy.
 
-**Demo - [app.lens.pyxis3.ai](https://app.lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)** · login required (the live cluster gates every app behind an SSO forward-auth gateway - one-factor, staff/admins; exec gives shell access to the live cluster). **Site - [lens.pyxis3.ai](https://lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)**.
+**Demo - [app.lens.pyxis3.ai](https://app.lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)**, login required (the live cluster gates every app behind an SSO forward-auth gateway - one-factor, staff/admins; exec gives shell access to the live cluster). **Site - [lens.pyxis3.ai](https://lens.pyxis3.ai/?utm_source=github&utm_medium=readme&utm_campaign=lens)**.
 
 ## What it does
 
@@ -82,9 +82,9 @@ Everything is environment-driven, with sane in-cluster defaults; nothing is requ
 | `F2B_LOG` | `/host-var-log/fail2ban.log` | fail2ban log to parse |
 | `AUTH_LOG` | `/host-var-log/auth.log` | host auth log |
 | `NGINX_NAMESPACE` / `NGINX_LABEL` | `nginx-ingress` / `app=nginx-ingress` | where to find the ingress controller for access logs |
-| `ALERT_WEBHOOK` | — | optional URL to POST threshold alerts |
+| `ALERT_WEBHOOK` | - | optional URL to POST threshold alerts |
 | `K8S_API` / `K8S_WS` / `K8S_TOKEN_PATH` | in-cluster defaults | API server + service-account token |
-| `API_SECRET` | — | optional shared secret to guard the API |
+| `API_SECRET` | - | optional shared secret to guard the API |
 
 Alert thresholds (CPU / memory / disk / swap / load) ship with defaults and are editable at runtime - changes persist to `DB_PATH`.
 

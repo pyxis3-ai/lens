@@ -36,7 +36,7 @@ function latencyColor(ms: number): string {
     <div class="flex items-center gap-3 mb-2 text-xs">
       <span class="text-zinc-500">
         <span class="text-zinc-300">{{ filtered.length }}</span> endpoint{{ filtered.length === 1 ? '' : 's' }}
-        · <span class="text-zinc-300">{{ totalModels }}</span> model{{ totalModels === 1 ? '' : 's' }}
+        , <span class="text-zinc-300">{{ totalModels }}</span> model{{ totalModels === 1 ? '' : 's' }}
       </span>
       <span v-if="llmLoading" class="text-zinc-600 animate-pulse">scanning…</span>
       <span v-if="llmError" class="text-red-400">{{ llmError }}</span>
