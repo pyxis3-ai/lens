@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { sshAttacks, loadSSH } from '../lib/ws'
-import ExpandableList from './ExpandableList.vue'
+import { onMounted } from "vue";
+import { sshAttacks, loadSSH } from "../lib/ws";
+import ExpandableList from "./ExpandableList.vue";
 
-onMounted(loadSSH)
+onMounted(loadSSH);
 </script>
 
 <template>
@@ -21,7 +21,9 @@ onMounted(loadSSH)
         <span class="text-zinc-600">IPs ({{ sshAttacks.topIPs.length }}):</span>
         <ExpandableList :items="sshAttacks.topIPs" :limit="5">
           <template #default="{ item: [ip, count] }">
-            <span class="text-zinc-500">{{ ip }} <span class="text-red-400">{{ count }}</span></span>
+            <span class="text-zinc-500"
+              >{{ ip }} <span class="text-red-400">{{ count }}</span></span
+            >
           </template>
         </ExpandableList>
       </div>
@@ -29,7 +31,9 @@ onMounted(loadSSH)
         <span class="text-zinc-600">users ({{ sshAttacks.topUsers.length }}):</span>
         <ExpandableList :items="sshAttacks.topUsers" :limit="8">
           <template #default="{ item: [user, count] }">
-            <span class="text-zinc-500"><span :class="user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ user }}</span> <span class="text-zinc-600">{{ count }}</span></span>
+            <span class="text-zinc-500"
+              ><span :class="user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ user }}</span> <span class="text-zinc-600">{{ count }}</span></span
+            >
           </template>
         </ExpandableList>
       </div>

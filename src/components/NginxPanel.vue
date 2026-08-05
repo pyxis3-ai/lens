@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NginxStats } from '../lib/types'
-import { httpStatusCategoryColor, formatBytes } from '../lib/formatters'
-import ExpandableList from './ExpandableList.vue'
+import { computed } from "vue";
+import type { NginxStats } from "../lib/types";
+import { httpStatusCategoryColor, formatBytes } from "../lib/formatters";
+import ExpandableList from "./ExpandableList.vue";
 
-const props = defineProps<{ data: NginxStats | null }>()
+const props = defineProps<{ data: NginxStats | null }>();
 
 const sortedHosts = computed(() => {
-  if (!props.data) return []
-  return Object.entries(props.data.byHost).sort((a, b) => b[1] - a[1])
-})
+  if (!props.data) return [];
+  return Object.entries(props.data.byHost).sort((a, b) => b[1] - a[1]);
+});
 </script>
 
 <template>
@@ -24,10 +24,7 @@ const sortedHosts = computed(() => {
         <span v-if="data.wafBlocks" class="text-red-400">WAF:{{ data.wafBlocks }}</span>
       </div>
       <div class="flex gap-3 text-xs flex-wrap">
-        <span v-for="(count, status) in data.byStatus" :key="status"
-          :class="httpStatusCategoryColor(String(status))">
-          {{ status }}:{{ count }}
-        </span>
+        <span v-for="(count, status) in data.byStatus" :key="status" :class="httpStatusCategoryColor(String(status))"> {{ status }}:{{ count }} </span>
       </div>
     </div>
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { SystemMetrics } from '../lib/types'
-import { formatUptime, formatRate, barColor, metricColor } from '../lib/formatters'
+import type { SystemMetrics } from "../lib/types";
+import { formatUptime, formatRate, barColor, metricColor } from "../lib/formatters";
 
-defineProps<{ data: SystemMetrics | null }>()
+defineProps<{ data: SystemMetrics | null }>();
 </script>
 
 <template>

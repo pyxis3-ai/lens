@@ -1,60 +1,71 @@
-import { readFile } from 'fs/promises'
-import { statfsSync } from 'fs'
-import { config } from './config'
-import type { SystemMetrics } from '../src/lib/types'
+import { readFile } from "fs/promises";
+import { statfsSync } from "fs";
+import { config } from "./config";
+import type { SystemMetrics } from "../src/lib/types";
 
-const PROC = config.hostProc
+const PROC = config.hostProc;
 
 async function readProc(path: string): Promise<string> {
-  try { return await readFile(path, 'utf-8') } catch { return '' }
+  try {
+    return await readFile(path, "utf-8");
+  } catch {
+    return "";
+  }
 }
 
-let prevCpu = { idle: 0, total: 0 }
-let prevPerCore: { idle: number; total: number }[] = []
+let prevCpu = { idle: 0, total: 0 };
+let prevPerCore: { idle: number; total: number }[] = [];
 
 function parseCpuUsage(stat: string): { percent: number; perCore: number[] } {
-  const lines = stat.split('\n')
+  const lines = stat.split("\n");
 
-  const aggParts = lines[0].replace(/^cpu\s+/, '').split(/\s+/).map(Number)
-  const aggIdle = aggParts[3] + (aggParts[4] || 0)
-  const aggTotal = aggParts.reduce((s, v) => s + v, 0)
-  const dIdle = aggIdle - prevCpu.idle
-  const dTotal = aggTotal - prevCpu.total
-  prevCpu = { idle: aggIdle, total: aggTotal }
-  const percent = dTotal === 0 ? 0 : Math.round((1 - dIdle / dTotal) * 100 * 10) / 10
+  const aggParts = lines[0]
+    .replace(/^cpu\s+/, "")
+    .split(/\s+/)
+    .map(Number);
+  const aggIdle = aggParts[3] + (aggParts[4] || 0);
+  const aggTotal = aggParts.reduce((s, v) => s + v, 0);
+  const dIdle = aggIdle - prevCpu.idle;
+  const dTotal = aggTotal - prevCpu.total;
+  prevCpu = { idle: aggIdle, total: aggTotal };
+  const percent = dTotal === 0 ? 0 : Math.round((1 - dIdle / dTotal) * 100 * 10) / 10;
 
-  const perCore: number[] = []
-  const coreLines = lines.filter(l => /^cpu\d+/.test(l))
+  const perCore: number[] = [];
+  const coreLines = lines.filter((l) => /^cpu\d+/.test(l));
   for (let i = 0; i < coreLines.length; i++) {
-    const parts = coreLines[i].replace(/^cpu\d+\s+/, '').split(/\s+/).map(Number)
-    const idle = parts[3] + (parts[4] || 0)
-    const total = parts.reduce((s, v) => s + v, 0)
-    const prev = prevPerCore[i] || { idle: 0, total: 0 }
-    const di = idle - prev.idle
-    const dt = total - prev.total
-    perCore.push(dt === 0 ? 0 : Math.round((1 - di / dt) * 100 * 10) / 10)
-    if (!prevPerCore[i]) prevPerCore.push({ idle, total })
-    else prevPerCore[i] = { idle, total }
+    const parts = coreLines[i]
+      .replace(/^cpu\d+\s+/, "")
+      .split(/\s+/)
+      .map(Number);
+    const idle = parts[3] + (parts[4] || 0);
+    const total = parts.reduce((s, v) => s + v, 0);
+    const prev = prevPerCore[i] || { idle: 0, total: 0 };
+    const di = idle - prev.idle;
+    const dt = total - prev.total;
+    perCore.push(dt === 0 ? 0 : Math.round((1 - di / dt) * 100 * 10) / 10);
+    if (!prevPerCore[i]) prevPerCore.push({ idle, total });
+    else prevPerCore[i] = { idle, total };
   }
 
-  return { percent, perCore }
+  return { percent, perCore };
 }
 
 function parseNetworkBytes(dev: string): { rx: number; tx: number } {
-  let rx = 0, tx = 0
-  for (const line of dev.split('\n')) {
-    const match = line.match(/^\s*(\w+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/)
+  let rx = 0,
+    tx = 0;
+  for (const line of dev.split("\n")) {
+    const match = line.match(/^\s*(\w+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/);
     if (match) {
-      const iface = match[1]
-      if (/^(lo|veth|docker|cni|flannel|kube|cali|tunl|dummy)/.test(iface)) continue
-      rx += parseInt(match[2])
-      tx += parseInt(match[3])
+      const iface = match[1];
+      if (/^(lo|veth|docker|cni|flannel|kube|cali|tunl|dummy)/.test(iface)) continue;
+      rx += parseInt(match[2]);
+      tx += parseInt(match[3]);
     }
   }
-  return { rx, tx }
+  return { rx, tx };
 }
 
-let prevNet = { rx: 0, tx: 0, ts: Date.now() }
+let prevNet = { rx: 0, tx: 0, ts: Date.now() };
 
 export const metrics = {
   async system(): Promise<SystemMetrics> {
@@ -65,34 +76,38 @@ export const metrics = {
       readProc(`${PROC}/uptime`),
       readProc(`${PROC}/net/dev`),
       readProc(`${PROC}/net/tcp`),
-    ])
+    ]);
 
-    const mem = (k: string) => parseInt(meminfo.match(new RegExp(`${k}:\\s+(\\d+)`))?.[1] || '0') * 1024
-    const memTotal = mem('MemTotal'), memAvail = mem('MemAvailable'), memUsed = memTotal - memAvail
-    const buffers = mem('Buffers'), cached = mem('Cached')
-    const swapTotal = mem('SwapTotal'), swapFree = mem('SwapFree')
+    const mem = (k: string) => parseInt(meminfo.match(new RegExp(`${k}:\\s+(\\d+)`))?.[1] || "0") * 1024;
+    const memTotal = mem("MemTotal"),
+      memAvail = mem("MemAvailable"),
+      memUsed = memTotal - memAvail;
+    const buffers = mem("Buffers"),
+      cached = mem("Cached");
+    const swapTotal = mem("SwapTotal"),
+      swapFree = mem("SwapFree");
 
-    const { percent: cpuPercent, perCore } = parseCpuUsage(stat)
-    const cpuCount = perCore.length
-    const loads = loadavg.split(' ')
-    const processes = parseInt(loads[3]?.split('/')[1] || '0')
-    const connections = netstat.split('\n').filter(l => l.trim() && !l.includes('local_address')).length
+    const { percent: cpuPercent, perCore } = parseCpuUsage(stat);
+    const cpuCount = perCore.length;
+    const loads = loadavg.split(" ");
+    const processes = parseInt(loads[3]?.split("/")[1] || "0");
+    const connections = netstat.split("\n").filter((l) => l.trim() && !l.includes("local_address")).length;
 
-    const net = parseNetworkBytes(netdev)
-    const now = Date.now()
-    const dt = (now - prevNet.ts) / 1000
-    const rxRate = dt > 0 ? (net.rx - prevNet.rx) / dt : 0
-    const txRate = dt > 0 ? (net.tx - prevNet.tx) / dt : 0
-    prevNet = { ...net, ts: now }
+    const net = parseNetworkBytes(netdev);
+    const now = Date.now();
+    const dt = (now - prevNet.ts) / 1000;
+    const rxRate = dt > 0 ? (net.rx - prevNet.rx) / dt : 0;
+    const txRate = dt > 0 ? (net.tx - prevNet.tx) / dt : 0;
+    prevNet = { ...net, ts: now };
 
     return {
       cpu: {
         percent: cpuPercent,
         cores: cpuCount,
         perCore,
-        load1: parseFloat(loads[0] || '0'),
-        load5: parseFloat(loads[1] || '0'),
-        load15: parseFloat(loads[2] || '0'),
+        load1: parseFloat(loads[0] || "0"),
+        load5: parseFloat(loads[1] || "0"),
+        load15: parseFloat(loads[2] || "0"),
       },
       memory: {
         total: memTotal,
@@ -116,17 +131,17 @@ export const metrics = {
       },
       disk: (() => {
         try {
-          const s = statfsSync('/')
-          const total = s.blocks * s.bsize
-          const free = s.bfree * s.bsize
-          const used = total - free
-          return { total, used, free, percent: total ? Math.round((used / total) * 100 * 10) / 10 : 0 }
+          const s = statfsSync("/");
+          const total = s.blocks * s.bsize;
+          const free = s.bfree * s.bsize;
+          const used = total - free;
+          return { total, used, free, percent: total ? Math.round((used / total) * 100 * 10) / 10 : 0 };
         } catch {
-          return { total: 0, used: 0, free: 0, percent: 0 }
+          return { total: 0, used: 0, free: 0, percent: 0 };
         }
       })(),
-      uptime: parseFloat(uptime.split(' ')[0] || '0'),
+      uptime: parseFloat(uptime.split(" ")[0] || "0"),
       processes,
-    }
+    };
   },
-}
+};

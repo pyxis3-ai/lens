@@ -1,40 +1,52 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-import type { ResourceCol } from '../lib/types'
+import { ref, onMounted, onUnmounted } from "vue";
+import type { ResourceCol } from "../lib/types";
 
-const props = defineProps<{ rows: any[]; cols: ResourceCol[]; kind?: string }>()
+const props = defineProps<{ rows: any[]; cols: ResourceCol[]; kind?: string }>();
 
-const dKey = ref('')
-const dData = ref<any>(null)
-const dLoading = ref(false)
-const key = (r: any) => `${r.namespace}/${r.name}`
-const cellCls = (c: ResourceCol, r: any) => typeof c.cls === 'function' ? c.cls(r) : (c.cls || 'text-zinc-400')
+const dKey = ref("");
+const dData = ref<any>(null);
+const dLoading = ref(false);
+const key = (r: any) => `${r.namespace}/${r.name}`;
+const cellCls = (c: ResourceCol, r: any) => (typeof c.cls === "function" ? c.cls(r) : c.cls || "text-zinc-400");
 
 async function describe(r: any) {
-  if (!props.kind) return
-  const k = key(r)
-  if (dKey.value === k) return close()
-  dKey.value = k
-  dLoading.value = true
+  if (!props.kind) return;
+  const k = key(r);
+  if (dKey.value === k) return close();
+  dKey.value = k;
+  dLoading.value = true;
   try {
-    const res = await fetch(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(r.namespace)}&name=${encodeURIComponent(r.name)}`)
-    dData.value = await res.json()
-  } catch { dData.value = { error: 'failed to fetch' } }
-  dLoading.value = false
+    const res = await fetch(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(r.namespace)}&name=${encodeURIComponent(r.name)}`);
+    dData.value = await res.json();
+  } catch {
+    dData.value = { error: "failed to fetch" };
+  }
+  dLoading.value = false;
 }
-function close() { dData.value = null; dKey.value = '' }
-function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && dData.value) { close(); e.stopPropagation() } }
-onMounted(() => document.addEventListener('keydown', onKey))
-onUnmounted(() => document.removeEventListener('keydown', onKey))
+function close() {
+  dData.value = null;
+  dKey.value = "";
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key === "Escape" && dData.value) {
+    close();
+    e.stopPropagation();
+  }
+}
+onMounted(() => document.addEventListener("keydown", onKey));
+onUnmounted(() => document.removeEventListener("keydown", onKey));
 </script>
 
 <template>
   <div class="overflow-x-auto">
     <table class="w-full text-xs">
-      <thead><tr class="text-zinc-600 border-b border-zinc-800">
-        <th v-for="c in cols" :key="c.h" class="px-2 py-1" :class="c.r ? 'text-right' : 'text-left'">{{ c.h }}</th>
-        <th v-if="$slots.actions" class="text-right px-2 py-1">ACT</th>
-      </tr></thead>
+      <thead>
+        <tr class="text-zinc-600 border-b border-zinc-800">
+          <th v-for="c in cols" :key="c.h" class="px-2 py-1" :class="c.r ? 'text-right' : 'text-left'">{{ c.h }}</th>
+          <th v-if="$slots.actions" class="text-right px-2 py-1">ACT</th>
+        </tr>
+      </thead>
       <tbody>
         <template v-for="r in rows" :key="key(r)">
           <tr class="border-b border-zinc-800/30" :class="[kind && 'cursor-pointer', dKey === key(r) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : 'row-hover']" @click="describe(r)">

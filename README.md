@@ -32,7 +32,7 @@ A single Bun process, running inside the cluster, that serves a Vue 3 dashboard 
 
 ## What it does
 
-- **LLM / inference endpoint discovery** - scans every cluster `Service` on its declared TCP ports for an OpenAI-compatible `/v1/models` response, ranking candidates by image heuristics (vllm / tgi / llama-server / ollama / sglang first) and probing in batches with a short timeout. Reports the model list, probe latency, and inferred runtime - from `owned_by`, then the `Server` header, then the image - refreshed every 30s and cached, with a manual rescan. No outbound traffic, no tokens spent. *This is the headline view for an LLM-serving cluster.*
+- **LLM / inference endpoint discovery** - scans every cluster `Service` on its declared TCP ports for an OpenAI-compatible `/v1/models` response, ranking candidates by image heuristics (vllm / tgi / llama-server / ollama / sglang first) and probing in batches with a short timeout. Reports the model list, probe latency, and inferred runtime - from `owned_by`, then the `Server` header, then the image - refreshed every 30s and cached, with a manual rescan. No outbound traffic, no tokens spent. _This is the headline view for an LLM-serving cluster._
 - **Full resource browser** - pods, deployments, statefulsets, daemonsets, replicasets, services, ingresses, configmaps, secrets, PVCs, cronjobs, jobs, nodes, certificates, and events - each with a `kubectl describe` view, plus a raw `/api/v1/...` passthrough for anything not surfaced. Built to make the inference layer legible (which pod is `ContainerCreating` vs. actually serving, KEDA scalers, per-tenant `ResourceQuotas`).
 - **In-browser `kubectl exec`** - a real shell on any pod via `xterm.js` over WebSocket. Critical for AI/ML serving when you need to inspect model weights, tokenizer state, or attach to a running vLLM process. Pod **log tailing** sits alongside it.
 - **Workload actions** - restart or scale a Deployment, or delete a stuck Pod, from the browser. **Gated behind RBAC** (the default ClusterRole is read-only, so these are no-ops until you grant write access) and capped at a safe replica ceiling.
@@ -45,7 +45,7 @@ A single Bun process, running inside the cluster, that serves a Vue 3 dashboard 
 
 The big Kubernetes dashboards (Lens Desktop, Headlamp, Octant) are general-purpose and heavy. AI/ML serving has different debugging needs:
 
-- Inference pods are large (multi-GB model weights), slow to start, and you need to know *exactly* which one is in `ContainerCreating` versus actually serving traffic.
+- Inference pods are large (multi-GB model weights), slow to start, and you need to know _exactly_ which one is in `ContainerCreating` versus actually serving traffic.
 - `kubectl exec` is the fastest way to confirm a vLLM/TGI process is healthy without exporting `/metrics` for every diagnostic.
 - Multi-tenant LLM serving leans on `ResourceQuotas` and `KEDA` - you want pressure visible per namespace, not just per node - and the box itself (host load, ingress traffic, SSH/WAF noise) matters as much as the pods.
 
@@ -74,17 +74,17 @@ The server enumerates every cluster `Service`, ranks candidates by container-ima
 
 Everything is environment-driven, with sane in-cluster defaults; nothing is required to boot.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `PORT` | `3002` | HTTP/WS listen port |
-| `DB_PATH` | `/data/lens.db` | SQLite file (thresholds + attack log) |
-| `HOST_PROC` | `/proc` | host `/proc` mount for node metrics |
-| `F2B_LOG` | `/host-var-log/fail2ban.log` | fail2ban log to parse |
-| `AUTH_LOG` | `/host-var-log/auth.log` | host auth log |
-| `NGINX_NAMESPACE` / `NGINX_LABEL` | `nginx-ingress` / `app=nginx-ingress` | where to find the ingress controller for access logs |
-| `ALERT_WEBHOOK` | - | optional URL to POST threshold alerts |
-| `K8S_API` / `K8S_WS` / `K8S_TOKEN_PATH` | in-cluster defaults | API server + service-account token |
-| `API_SECRET` | - | optional shared secret to guard the API |
+| Variable                                | Default                               | Purpose                                              |
+| --------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
+| `PORT`                                  | `3002`                                | HTTP/WS listen port                                  |
+| `DB_PATH`                               | `/data/lens.db`                       | SQLite file (thresholds + attack log)                |
+| `HOST_PROC`                             | `/proc`                               | host `/proc` mount for node metrics                  |
+| `F2B_LOG`                               | `/host-var-log/fail2ban.log`          | fail2ban log to parse                                |
+| `AUTH_LOG`                              | `/host-var-log/auth.log`              | host auth log                                        |
+| `NGINX_NAMESPACE` / `NGINX_LABEL`       | `nginx-ingress` / `app=nginx-ingress` | where to find the ingress controller for access logs |
+| `ALERT_WEBHOOK`                         | -                                     | optional URL to POST threshold alerts                |
+| `K8S_API` / `K8S_WS` / `K8S_TOKEN_PATH` | in-cluster defaults                   | API server + service-account token                   |
+| `API_SECRET`                            | -                                     | optional shared secret to guard the API              |
 
 Alert thresholds (CPU / memory / disk / swap / load) ship with defaults and are editable at runtime - changes persist to `DB_PATH`.
 

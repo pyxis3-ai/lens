@@ -1,146 +1,170 @@
 <script setup lang="ts">
-import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import type { Pod } from '../lib/types'
-import { timeAgo, formatBytes, podSymbol, podColor } from '../lib/formatters'
-import { namespaceFilter, postJson } from '../lib/ws'
-import LogViewer from './LogViewer.vue'
-import ExecTerminal from './ExecTerminal.vue'
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
+import type { Pod } from "../lib/types";
+import { timeAgo, formatBytes, podSymbol, podColor } from "../lib/formatters";
+import { namespaceFilter, postJson } from "../lib/ws";
+import LogViewer from "./LogViewer.vue";
+import ExecTerminal from "./ExecTerminal.vue";
 
-const props = defineProps<{ pods: Pod[]; focusedIndex?: number }>()
-const filter = ref('')
-const expandedPod = ref<string | null>(null)
-const selectedPod = ref<string | null>(null)
-const logPanelEl = ref<HTMLElement | null>(null)
-const drillMode = ref<'logs' | 'exec'>('logs')
-const execContainer = ref('')
-const sortField = ref<'namespace' | 'cpu' | 'memory' | 'restarts' | 'name'>('namespace')
-const sortDesc = ref(false)
+const props = defineProps<{ pods: Pod[]; focusedIndex?: number }>();
+const filter = ref("");
+const expandedPod = ref<string | null>(null);
+const selectedPod = ref<string | null>(null);
+const logPanelEl = ref<HTMLElement | null>(null);
+const drillMode = ref<"logs" | "exec">("logs");
+const execContainer = ref("");
+const sortField = ref<"namespace" | "cpu" | "memory" | "restarts" | "name">("namespace");
+const sortDesc = ref(false);
 
 function toggleSort(field: typeof sortField.value) {
-  if (sortField.value === field) sortDesc.value = !sortDesc.value
-  else { sortField.value = field; sortDesc.value = true }
+  if (sortField.value === field) sortDesc.value = !sortDesc.value;
+  else {
+    sortField.value = field;
+    sortDesc.value = true;
+  }
 }
 
 async function deletePod(pod: Pod) {
-  if (!confirm(`Delete ${pod.namespace}/${pod.name}?`)) return
-  await postJson('/api/pod/delete', { namespace: pod.namespace, name: pod.name })
+  if (!confirm(`Delete ${pod.namespace}/${pod.name}?`)) return;
+  await postJson("/api/pod/delete", { namespace: pod.namespace, name: pod.name });
 }
 
 async function restartDeploy(pod: Pod) {
-  let deployName = pod.ownerKind === 'ReplicaSet' ? pod.ownerName.replace(/-[a-f0-9]+$/, '') : pod.ownerName || pod.name.replace(/-[a-z0-9]+-[a-z0-9]+$/, '').replace(/-[a-z0-9]+$/, '')
-  if (!deployName) { alert('Cannot determine deployment name'); return }
-  if (!confirm(`Restart deployment ${pod.namespace}/${deployName}?`)) return
-  await postJson('/api/deployment/restart', { namespace: pod.namespace, name: deployName })
+  let deployName = pod.ownerKind === "ReplicaSet" ? pod.ownerName.replace(/-[a-f0-9]+$/, "") : pod.ownerName || pod.name.replace(/-[a-z0-9]+-[a-z0-9]+$/, "").replace(/-[a-z0-9]+$/, "");
+  if (!deployName) {
+    alert("Cannot determine deployment name");
+    return;
+  }
+  if (!confirm(`Restart deployment ${pod.namespace}/${deployName}?`)) return;
+  await postJson("/api/deployment/restart", { namespace: pod.namespace, name: deployName });
 }
 
 function cpuNum(cpu: string | null): number {
-  if (!cpu) return 0
-  return cpu.endsWith('m') ? parseFloat(cpu) : parseFloat(cpu) * 1000
+  if (!cpu) return 0;
+  return cpu.endsWith("m") ? parseFloat(cpu) : parseFloat(cpu) * 1000;
 }
 
-function podKey(pod: Pod) { return `${pod.namespace}/${pod.name}` }
+function podKey(pod: Pod) {
+  return `${pod.namespace}/${pod.name}`;
+}
 
 function selectByKey(key: string) {
-  const pod = props.pods.find(p => podKey(p) === key)
-  if (pod) selectRow(pod)
+  const pod = props.pods.find((p) => podKey(p) === key);
+  if (pod) selectRow(pod);
 }
 
-defineExpose({ selectByKey })
+defineExpose({ selectByKey });
 
 function selectRow(pod: Pod) {
-  const key = podKey(pod)
+  const key = podKey(pod);
   if (selectedPod.value === key) {
-    selectedPod.value = null
+    selectedPod.value = null;
   } else {
-    selectedPod.value = key
-    drillMode.value = 'logs'
-    execContainer.value = pod.containers[0]?.name || ''
-    nextTick(() => logPanelEl.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+    selectedPod.value = key;
+    drillMode.value = "logs";
+    execContainer.value = pod.containers[0]?.name || "";
+    nextTick(() => logPanelEl.value?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
 }
 
-function selectedNs(key: string) { return key.split('/')[0] }
-function selectedName(key: string) { return key.split('/')[1] }
+function selectedNs(key: string) {
+  return key.split("/")[0];
+}
+function selectedName(key: string) {
+  return key.split("/")[1];
+}
 function containerNames(key: string): string[] {
-  return props.pods.find(p => podKey(p) === key)?.containers?.map(c => c.name) || []
+  return props.pods.find((p) => podKey(p) === key)?.containers?.map((c) => c.name) || [];
 }
 
-function pctOfReq(pod: Pod, type: 'cpu' | 'mem'): string {
-  if (type === 'cpu') {
-    const used = cpuNum(pod.cpu)
-    const req = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0)
-    return req > 0 ? `${Math.round(used / req * 100)}` : '-'
+function pctOfReq(pod: Pod, type: "cpu" | "mem"): string {
+  if (type === "cpu") {
+    const used = cpuNum(pod.cpu);
+    const req = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0);
+    return req > 0 ? `${Math.round((used / req) * 100)}` : "-";
   }
-  const used = pod.memory || 0
-  const req = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0)
-  return req > 0 ? `${Math.round(used / req * 100)}` : '-'
+  const used = pod.memory || 0;
+  const req = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0);
+  return req > 0 ? `${Math.round((used / req) * 100)}` : "-";
 }
 
 function pctColor(val: string): string {
-  const n = parseInt(val)
-  if (isNaN(n)) return 'text-zinc-600'
-  if (n > 90) return 'text-red-400'
-  if (n > 70) return 'text-amber-400'
-  return 'text-zinc-500'
+  const n = parseInt(val);
+  if (isNaN(n)) return "text-zinc-600";
+  if (n > 90) return "text-red-400";
+  if (n > 70) return "text-amber-400";
+  return "text-zinc-500";
 }
 
 function cpuDisplay(pod: Pod): string {
-  if (pod.cpu !== null) return pod.cpu
-  const totalReq = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0)
-  return totalReq > 0 ? `~${totalReq.toFixed(0)}m` : '-'
+  if (pod.cpu !== null) return pod.cpu;
+  const totalReq = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0);
+  return totalReq > 0 ? `~${totalReq.toFixed(0)}m` : "-";
 }
 
 function memDisplay(pod: Pod): string {
-  if (pod.memory !== null && pod.memory > 0) return formatBytes(pod.memory)
-  const totalReq = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0)
-  return totalReq > 0 ? `~${formatBytes(totalReq)}` : '-'
+  if (pod.memory !== null && pod.memory > 0) return formatBytes(pod.memory);
+  const totalReq = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0);
+  return totalReq > 0 ? `~${formatBytes(totalReq)}` : "-";
 }
 
 const sorted = computed(() => {
-  let list = [...props.pods]
-  if (namespaceFilter.value) list = list.filter(p => p.namespace === namespaceFilter.value)
+  let list = [...props.pods];
+  if (namespaceFilter.value) list = list.filter((p) => p.namespace === namespaceFilter.value);
   if (filter.value) {
-    const q = filter.value.toLowerCase()
-    list = list.filter(p => p.name.includes(q) || p.namespace.includes(q))
+    const q = filter.value.toLowerCase();
+    list = list.filter((p) => p.name.includes(q) || p.namespace.includes(q));
   }
   list.sort((a, b) => {
-    if (a.status !== 'Running' && b.status === 'Running') return -1
-    if (a.status === 'Running' && b.status !== 'Running') return 1
-    let cmp = 0
-    if (sortField.value === 'cpu') cmp = cpuNum(a.cpu) - cpuNum(b.cpu)
-    else if (sortField.value === 'memory') cmp = (a.memory || 0) - (b.memory || 0)
-    else if (sortField.value === 'restarts') cmp = a.restarts - b.restarts
-    else if (sortField.value === 'name') cmp = a.name.localeCompare(b.name)
-    else cmp = a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name)
-    return sortDesc.value ? -cmp : cmp
-  })
-  return list
-})
+    if (a.status !== "Running" && b.status === "Running") return -1;
+    if (a.status === "Running" && b.status !== "Running") return 1;
+    let cmp = 0;
+    if (sortField.value === "cpu") cmp = cpuNum(a.cpu) - cpuNum(b.cpu);
+    else if (sortField.value === "memory") cmp = (a.memory || 0) - (b.memory || 0);
+    else if (sortField.value === "restarts") cmp = a.restarts - b.restarts;
+    else if (sortField.value === "name") cmp = a.name.localeCompare(b.name);
+    else cmp = a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name);
+    return sortDesc.value ? -cmp : cmp;
+  });
+  return list;
+});
 
-const colCount = 13
+const colCount = 13;
 
-function isFocused(idx: number): boolean { return props.focusedIndex === idx }
+function isFocused(idx: number): boolean {
+  return props.focusedIndex === idx;
+}
 
-watch(() => props.focusedIndex, async (idx) => {
-  if (idx === undefined || idx < 0) return
-  await nextTick()
-  document.querySelectorAll('[data-pod-row]')[idx]?.scrollIntoView({ block: 'nearest' })
-})
+watch(
+  () => props.focusedIndex,
+  async (idx) => {
+    if (idx === undefined || idx < 0) return;
+    await nextTick();
+    document.querySelectorAll("[data-pod-row]")[idx]?.scrollIntoView({ block: "nearest" });
+  },
+);
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && selectedPod.value) { selectedPod.value = null; e.stopPropagation(); return }
-  if (e.key === 'x' && props.focusedIndex !== undefined && props.focusedIndex >= 0) {
-    const pod = sorted.value[props.focusedIndex]
-    if (pod) { const key = podKey(pod); expandedPod.value = expandedPod.value === key ? null : key }
-    return
+  if (e.key === "Escape" && selectedPod.value) {
+    selectedPod.value = null;
+    e.stopPropagation();
+    return;
   }
-  if (e.key === 'e' && selectedPod.value && !(e.target as HTMLElement).closest('.xterm')) {
-    drillMode.value = drillMode.value === 'exec' ? 'logs' : 'exec'
+  if (e.key === "x" && props.focusedIndex !== undefined && props.focusedIndex >= 0) {
+    const pod = sorted.value[props.focusedIndex];
+    if (pod) {
+      const key = podKey(pod);
+      expandedPod.value = expandedPod.value === key ? null : key;
+    }
+    return;
+  }
+  if (e.key === "e" && selectedPod.value && !(e.target as HTMLElement).closest(".xterm")) {
+    drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
   }
 }
 
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+onMounted(() => document.addEventListener("keydown", onKeydown));
+onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
@@ -173,29 +197,31 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </thead>
         <tbody>
           <template v-for="(pod, idx) in sorted" :key="podKey(pod)">
-            <tr @click="selectRow(pod)" data-pod-row
+            <tr
+              @click="selectRow(pod)"
+              data-pod-row
               class="border-b border-zinc-800/30 cursor-pointer transition-colors"
               :class="[
                 selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
                 isFocused(idx) && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
                 selectedPod !== podKey(pod) && !isFocused(idx) ? 'row-hover' : '',
-              ]">
+              ]"
+            >
               <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
               <td class="px-2 py-0.5 text-zinc-500 truncate">{{ pod.namespace }}</td>
               <td class="px-2 py-0.5 text-zinc-300 truncate">
                 {{ pod.name }}
-                <button v-if="pod.containers.length > 1" @click.stop="expandedPod = expandedPod === podKey(pod) ? null : podKey(pod)"
-                  class="ml-1 text-zinc-600 hover:text-zinc-400">
-                  {{ expandedPod === podKey(pod) ? '▾' : '▸' }}{{ pod.containers.length }}
+                <button v-if="pod.containers.length > 1" @click.stop="expandedPod = expandedPod === podKey(pod) ? null : podKey(pod)" class="ml-1 text-zinc-600 hover:text-zinc-400">
+                  {{ expandedPod === podKey(pod) ? "▾" : "▸" }}{{ pod.containers.length }}
                 </button>
               </td>
               <td class="px-2 py-0.5 text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
               <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
               <td class="px-2 py-0.5 text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'">{{ pod.restarts }}</td>
               <td class="px-2 py-0.5 text-right" :class="[cpuNum(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
-              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, 'cpu') }}</td>
+              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>
               <td class="px-2 py-0.5 text-right" :class="[(pod.memory || 0) > 1073741824 ? 'text-amber-400' : 'text-zinc-500', pod.memory === null ? 'italic' : '']">{{ memDisplay(pod) }}</td>
-              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'mem'))">{{ pctOfReq(pod, 'mem') }}</td>
+              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'mem'))">{{ pctOfReq(pod, "mem") }}</td>
               <td class="px-2 py-0.5 text-zinc-600">{{ pod.ip }}</td>
               <td class="px-2 py-0.5 text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
               <td class="px-2 py-0.5 text-right">
@@ -207,10 +233,10 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
               <td :colspan="colCount" class="px-4 py-1">
                 <div class="text-xs space-y-0.5">
                   <div v-for="c in pod.containers" :key="c.name" class="flex items-center gap-3">
-                    <span :class="c.ready ? 'text-emerald-400' : 'text-red-400'">{{ c.ready ? '●' : '○' }}</span>
+                    <span :class="c.ready ? 'text-emerald-400' : 'text-red-400'">{{ c.ready ? "●" : "○" }}</span>
                     <span class="text-zinc-400 w-32 truncate">{{ c.name }}</span>
-                    <span class="text-zinc-500 w-14 text-right">{{ c.cpu !== null ? `${c.cpu.toFixed(1)}m` : (c.requests.cpu || '-') }}</span>
-                    <span class="text-zinc-500 w-16 text-right">{{ c.memory !== null ? formatBytes(c.memory) : (c.requests.memory ? formatBytes(c.requests.memory) : '-') }}</span>
+                    <span class="text-zinc-500 w-14 text-right">{{ c.cpu !== null ? `${c.cpu.toFixed(1)}m` : c.requests.cpu || "-" }}</span>
+                    <span class="text-zinc-500 w-16 text-right">{{ c.memory !== null ? formatBytes(c.memory) : c.requests.memory ? formatBytes(c.requests.memory) : "-" }}</span>
                     <span class="text-zinc-600 w-6 text-right">↻{{ c.restarts }}</span>
                     <span class="text-zinc-600">{{ c.state }}</span>
                     <span v-if="c.limits.memory" class="text-zinc-700">lim:{{ formatBytes(c.limits.memory) }}</span>
@@ -223,16 +249,19 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
               <td :colspan="colCount" class="p-0">
                 <div class="px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50 flex items-center gap-2">
                   <div class="flex gap-0.5">
-                    <button @click.stop="drillMode = 'logs'"
-                      :class="drillMode === 'logs' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-                      class="px-1.5 py-0 rounded text-xs">logs</button>
-                    <button @click.stop="drillMode = 'exec'"
-                      :class="drillMode === 'exec' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-                      class="px-1.5 py-0 rounded text-xs">exec</button>
+                    <button @click.stop="drillMode = 'logs'" :class="drillMode === 'logs' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'" class="px-1.5 py-0 rounded text-xs">
+                      logs
+                    </button>
+                    <button @click.stop="drillMode = 'exec'" :class="drillMode === 'exec' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'" class="px-1.5 py-0 rounded text-xs">
+                      exec
+                    </button>
                   </div>
-                  <select v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1"
-                    v-model="execContainer" @click.stop
-                    class="bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1 py-0">
+                  <select
+                    v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1"
+                    v-model="execContainer"
+                    @click.stop
+                    class="bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1 py-0"
+                  >
                     <option v-for="c in containerNames(selectedPod)" :key="c" :value="c">{{ c }}</option>
                   </select>
                   <span class="text-zinc-600 ml-auto text-xs">e:toggle esc</span>
@@ -248,6 +277,5 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </tbody>
       </table>
     </div>
-
   </div>
 </template>
