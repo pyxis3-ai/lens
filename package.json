@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "server": "bun run server/index.ts"
+    "server": "bun run server/index.ts",
+    "format": "prettier --write .",
+    "lint": "prettier --check .",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "vue": "*",
@@ -20,6 +23,7 @@
     "typescript": "*",
     "vite": "*",
     "@types/bun": "*",
-    "@types/node": "*"
+    "@types/node": "*",
+    "prettier": "latest"
   }
 }
