@@ -19,11 +19,11 @@
     "@xterm/addon-fit": "*"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "*",
-    "typescript": "*",
-    "vite": "*",
-    "@types/bun": "*",
+    "@types/bun": "^1.4.4",
     "@types/node": "*",
-    "prettier": "latest"
+    "@vitejs/plugin-vue": "*",
+    "prettier": "latest",
+    "typescript": "*",
+    "vite": "*"
   }
 }
