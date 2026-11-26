@@ -80,7 +80,7 @@ const readout = computed(() => {
     <div class="text-zinc-300 mb-1.5">{{ readout }}</div>
     <div v-for="c in charts" :key="c.key" class="mb-1.5">
       <div class="text-zinc-600 text-[10px] mb-0.5">{{ c.title }}</div>
-      <div class="relative">
+      <div class="relative pr-14">
         <svg :viewBox="`0 0 ${cols.length * W} ${H}`" preserveAspectRatio="none" class="block w-full h-14" @mouseleave="hover = null">
           <template v-for="(col, i) in cols" :key="col.ts">
             <rect v-if="hover === i" :x="i * W" y="0" :width="W" :height="H" class="fill-zinc-800" />
@@ -99,16 +99,12 @@ const readout = computed(() => {
           />
           <rect v-for="(col, i) in cols" :key="`hit-${col.ts}`" :x="i * W" y="0" :width="W" :height="H" fill="transparent" @mouseenter="hover = i" />
         </svg>
-        <span
-          v-for="l in c.lines"
-          :key="l.label"
-          class="absolute right-0 -translate-y-1/2 bg-zinc-900 px-1 text-[10px] text-zinc-400 pointer-events-none"
-          :style="{ top: `${(1 - l.v / c.max) * 100}%` }"
-          >{{ l.label }}</span
-        >
+        <span v-for="l in c.lines" :key="l.label" class="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[10px] text-zinc-400" :style="{ top: `${(1 - l.v / c.max) * 100}%` }">{{
+          l.label
+        }}</span>
       </div>
     </div>
-    <div v-if="cols.length" class="flex justify-between text-[10px] text-zinc-600">
+    <div v-if="cols.length" class="flex justify-between pr-14 text-[10px] text-zinc-600">
       <span>{{ when(cols[0].ts) }}</span>
       <span>now</span>
     </div>
