@@ -37,7 +37,7 @@ A single Bun process, running inside the cluster, that serves a Vue 3 dashboard 
 - **In-browser `kubectl exec`** - a real shell on any pod via `xterm.js` over WebSocket. Critical for AI/ML serving when you need to inspect model weights, tokenizer state, or attach to a running vLLM process. Pod **log tailing** sits alongside it.
 - **Workload actions** - restart or scale a Deployment, or delete a stuck Pod, from the browser. **Gated behind RBAC** (the default ClusterRole is read-only, so these are no-ops until you grant write access) and capped at a safe replica ceiling.
 - **Service health board** - discovers every host across your Ingresses, probes its health path over HTTPS, and reports status + latency - an at-a-glance uptime board for everything the cluster exposes, refreshed every 30s.
-- **Host metrics & alerts** - node CPU (aggregate + per-core), memory, swap, disk, and load read straight from the host `/proc` every 2s - **no metrics-server required** (so no per-pod live usage; GPU shows by request/allocation). Per-metric `warn`/`crit` **thresholds** are configurable and persisted, raising alerts you can acknowledge or dismiss, streamed live over WebSocket and optionally posted to a webhook.
+- **Host metrics & alerts** - node CPU (aggregate + per-core), memory, swap, disk, and load read straight from the host `/proc` every 2s - **no metrics-server required** (so no per-pod live usage; GPU shows by request/allocation). Per-metric `warn`/`crit` **thresholds** are configurable and persisted, raising alerts you can acknowledge or dismiss, streamed live over WebSocket and optionally posted to a webhook. **CPU steal** - the share of time the hypervisor runs other machines while this one has work to do - is measured even where the guest kernel reports none (KVM hosts that don't offer steal-time): once a minute a worker thread spins for a second, and every pause of 50 µs or more that the guest's own scheduler doesn't explain (`/proc/thread-self/schedstat`) counts as taken. The system bar shows the last 10 minutes and the longest pause, a click opens 24 h / 7 d / 30 d history, it has its own alert threshold, and with `NODE_NAME` set it is written onto the Node as a `CPUSteal` condition, so `kubectl describe node` and k9s show it too.
 - **Security suite** - **fail2ban** jail summary (banned IPs and probe counts), **nginx ingress** access-log analytics (traffic by status / host / IP / path / user-agent / TLS version, bytes, response and upstream times, and **ModSecurity WAF** blocks), a persisted **attack log** with retention, and **TLS certificate expiry** warnings.
 - **Live & lightweight** - expensive scans are TTL-cached; system metrics, pods, health, and alerts stream over a single WebSocket; history persists in an embedded SQLite file.
 
@@ -64,7 +64,7 @@ lens is single-binary scope: enough to operate an LLM-serving cluster from insid
                                └────────────────────────────┘
 ```
 
-One process does everything. It authenticates to the API server with the service-account token mounted at `/var/run/secrets/kubernetes.io/serviceaccount/token` (cached and refreshed) - no external secrets store. A background loop samples host `/proc` and pushes metrics, alerts, and health over the WebSocket; scans (LLM, nginx logs, fail2ban) are memoized with short TTLs; thresholds and the attack log persist in an embedded `bun:sqlite` database.
+One process does everything. It authenticates to the API server with the service-account token mounted at `/var/run/secrets/kubernetes.io/serviceaccount/token` (cached and refreshed) - no external secrets store. A background loop samples host `/proc` and pushes metrics, alerts, and health over the WebSocket; scans (LLM, nginx logs, fail2ban) are memoized with short TTLs; thresholds, the attack log and steal samples persist in an embedded `bun:sqlite` database, kept 30 days.
 
 ### LLM-endpoint discovery (`/api/llm`)
 
@@ -77,8 +77,9 @@ Everything is environment-driven, with sane in-cluster defaults; nothing is requ
 | Variable                                | Default                               | Purpose                                              |
 | --------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
 | `PORT`                                  | `3002`                                | HTTP/WS listen port                                  |
-| `DB_PATH`                               | `/data/lens.db`                       | SQLite file (thresholds + attack log)                |
+| `DB_PATH`                               | `/data/lens.db`                       | SQLite file (thresholds, attack log, steal history)  |
 | `HOST_PROC`                             | `/proc`                               | host `/proc` mount for node metrics                  |
+| `NODE_NAME`                             | -                                     | node Lens runs on, for its `CPUSteal` condition      |
 | `F2B_LOG`                               | `/host-var-log/fail2ban.log`          | fail2ban log to parse                                |
 | `AUTH_LOG`                              | `/host-var-log/auth.log`              | host auth log                                        |
 | `NGINX_NAMESPACE` / `NGINX_LABEL`       | `nginx-ingress` / `app=nginx-ingress` | where to find the ingress controller for access logs |
@@ -86,7 +87,7 @@ Everything is environment-driven, with sane in-cluster defaults; nothing is requ
 | `K8S_API` / `K8S_WS` / `K8S_TOKEN_PATH` | in-cluster defaults                   | API server + service-account token                   |
 | `API_SECRET`                            | -                                     | optional shared secret to guard the API              |
 
-Alert thresholds (CPU / memory / disk / swap / load) ship with defaults and are editable at runtime - changes persist to `DB_PATH`.
+Alert thresholds (CPU / memory / disk / swap / load / steal) ship with defaults and are editable at runtime - changes persist to `DB_PATH`.
 
 ## Run locally
 
@@ -104,7 +105,7 @@ bun run server    # backend (Bun) on :3002
 docker build -t lens:dev .
 ```
 
-Deploy as a `Deployment` + `ServiceAccount`. Bind a **read-only** `ClusterRole` by default; grant `patch`/`delete` only if you want the workload actions live. For full coverage, mount the host `/proc` (metrics) and the node's `/var/log` (fail2ban), and give the SA read access to the ingress-controller namespace (nginx logs).
+Deploy as a `Deployment` + `ServiceAccount`. Bind a **read-only** `ClusterRole` by default; grant `patch`/`delete` only if you want the workload actions live. For full coverage, mount the host `/proc` (metrics) and the node's `/var/log` (fail2ban), and give the SA read access to the ingress-controller namespace (nginx logs). To see CPU steal on the Node, set `NODE_NAME` from the downward API (`spec.nodeName`) and grant `patch` on `nodes/status`; without it, steal still shows in Lens.
 
 ## Where it fits
 
@@ -116,7 +117,7 @@ Single-developer project, used in production on the PYXIS3 homelab cluster. Read
 
 ## Contributing
 
-Issues, ideas, and PRs are welcome - keep PRs focused on a single concern and follow the existing conventions. Run `bun run build` and `bunx tsc --noEmit` before submitting. Since lens talks to a live Kubernetes API, verifying against a real (or `kind` / `k3d` / `k0s`) cluster is especially valued.
+Issues, ideas, and PRs are welcome - keep PRs focused on a single concern and follow the existing conventions. Run `bun run build`, `bun run typecheck` and `bun run test` before submitting. Since lens talks to a live Kubernetes API, verifying against a real (or `kind` / `k3d` / `k0s`) cluster is especially valued.
 
 ## Support & sponsors
 

@@ -1,5 +1,16 @@
+export interface Steal {
+  percent: number;
+  longestMs: number;
+  samples: number;
+}
+export interface StealHistory {
+  hours: number;
+  bucket: number;
+  points: { ts: number; percent: number; longestMs: number }[];
+}
+
 export interface SystemMetrics {
-  cpu: { percent: number; cores: number; perCore: number[]; load1: number; load5: number; load15: number };
+  cpu: { percent: number; cores: number; perCore: number[]; load1: number; load5: number; load15: number; steal: Steal | null };
   memory: { total: number; used: number; available: number; percent: number; buffers: number; cached: number };
   swap: { total: number; used: number; percent: number };
   disk: { total: number; used: number; free: number; percent: number };

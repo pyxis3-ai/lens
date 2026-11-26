@@ -1,6 +1,7 @@
 import { readFile } from "fs/promises";
 import { statfsSync } from "fs";
 import { config } from "./config";
+import { steal } from "./steal";
 import type { SystemMetrics } from "../src/lib/types";
 
 const PROC = config.hostProc;
@@ -108,6 +109,7 @@ export const metrics = {
         load1: parseFloat(loads[0] || "0"),
         load5: parseFloat(loads[1] || "0"),
         load15: parseFloat(loads[2] || "0"),
+        steal: steal.current(),
       },
       memory: {
         total: memTotal,

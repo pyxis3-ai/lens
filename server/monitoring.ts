@@ -1,11 +1,12 @@
 import { config } from "./config";
-import { k8s } from "./k8s";
+import { k8s, k8sGet } from "./k8s";
 import { metrics } from "./metrics";
+import { steal } from "./steal";
 import { security } from "./security";
 import { health } from "./health";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import type { SystemMetrics, Alert } from "../src/lib/types";
+import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
 
@@ -38,6 +39,7 @@ const thresholds: Record<string, Threshold> = {
   disk: { warn: 80, crit: 95 },
   swap: { warn: 50, crit: 80 },
   load: { warn: 200, crit: 400 },
+  steal: { warn: 10, crit: 20 },
 };
 for (const [id, t] of Object.entries(store.getThresholds())) thresholds[id] = t;
 
@@ -45,8 +47,10 @@ export function getThresholds() {
   return { ...thresholds };
 }
 
-export function updateThreshold(id: string, warn: number, crit: number): { ok: boolean } {
+export function updateThreshold(id: string, warnValue: unknown, critValue: unknown): { ok: boolean } {
   if (!thresholds[id]) return { ok: false };
+  const warn = Math.max(0, parseFloat(String(warnValue)) || 0);
+  const crit = Math.max(0, parseFloat(String(critValue)) || 0);
   thresholds[id] = { warn, crit };
   store.saveThreshold(id, warn, crit);
   return { ok: true };
@@ -115,6 +119,7 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   levelCheck("disk", system.disk.percent, t.disk, `Disk at ${system.disk.percent}%`);
   levelCheck("load", loadPct, t.load, `Load ${system.cpu.load15} (${loadPct.toFixed(0)}% of ${system.cpu.cores} cores)`);
   levelCheck("swap", system.swap.percent, t.swap, `Swap at ${system.swap.percent}%`);
+  if (system.cpu.steal) levelCheck("steal", system.cpu.steal.percent, t.steal, stealMessage(system.cpu.steal));
 
   if (!pods?.length) return;
 
@@ -146,6 +151,37 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   const noLimits = pods.filter((p) => p.containers?.some((c: any) => !c.limits?.memory && !c.limits?.cpu));
   if (noLimits.length > config.noLimitsThreshold) fire("pods-nolimits", "warning", `${noLimits.length} pods without resource limits`);
   else resolve("pods-nolimits");
+}
+
+function stealMessage(s: Steal): string {
+  return `The hypervisor took ${s.percent}% of CPU time over the last ${config.stealWindow / 60_000} min; longest pause ${s.longestMs} ms`;
+}
+
+export function stealCondition(s: Steal, warn: number, previous: string, now: string) {
+  const status = s.percent > warn ? "True" : "False";
+  return {
+    type: "CPUSteal",
+    status,
+    reason: status === "True" ? "HypervisorStealHigh" : "HypervisorStealNormal",
+    message: stealMessage(s),
+    lastHeartbeatTime: now,
+    ...(status !== previous && { lastTransitionTime: now }),
+  };
+}
+
+let publishedSteal: string | null = null;
+let stealPublishing = !!config.nodeName;
+
+async function publishSteal(s: Steal) {
+  const node = `/api/v1/nodes/${encodeURIComponent(config.nodeName)}`;
+  publishedSteal ??= (await k8sGet(node))?.status?.conditions?.find((c: any) => c.type === "CPUSteal")?.status ?? "";
+  const condition = stealCondition(s, thresholds.steal.warn, publishedSteal!, new Date().toISOString());
+  const res = await k8s.patchNodeStatus(config.nodeName, { conditions: [condition] });
+  if (res.ok) publishedSteal = condition.status;
+  else if (res.status === 403 || res.status === 404) {
+    stealPublishing = false;
+    console.error(`[steal] stopped writing the CPUSteal condition on node ${config.nodeName}: ${res.data?.message || res.status}`);
+  }
 }
 
 function getActiveAlerts(): Alert[] {
@@ -215,4 +251,13 @@ export function startMonitoring() {
   );
 
   loop(config.certCheckInterval, checkCertExpiry, "cert");
+
+  loop(
+    config.stealInterval,
+    async () => {
+      const s = await steal.sample();
+      if (s && stealPublishing) await publishSteal(s);
+    },
+    "steal",
+  );
 }

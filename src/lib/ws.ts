@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint } from "./types";
+import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, StealHistory } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
 export const pods = ref<Pod[]>([]);
@@ -36,6 +36,7 @@ export const sshAttacks = ref<{
 export const namespaceFilter = ref<string>("");
 export const nodes = ref<Node[]>([]);
 export const alertThresholds = ref<AlertThresholds>({});
+export const stealHistory = ref<StealHistory | null>(null);
 export const llmEndpoints = ref<LLMEndpoint[]>([]);
 export const llmLoading = ref(false);
 export const llmError = ref<string | null>(null);
@@ -85,6 +86,7 @@ async function load(target: Ref<any>, url: string) {
 
 export const loadSSH = () => load(sshAttacks, "/api/security/ssh");
 export const loadThresholds = () => load(alertThresholds, "/api/alerts/thresholds");
+export const loadSteal = (hours: number) => load(stealHistory, `/api/steal?hours=${hours}`);
 
 export async function loadAttacks() {
   try {

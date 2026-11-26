@@ -222,6 +222,10 @@ export const k8s = {
     });
   },
 
+  patchNodeStatus(name: string, status: any) {
+    return k8sWrite("PATCH", `/api/v1/nodes/${encodeURIComponent(name)}/status`, { status });
+  },
+
   async events(limit = 50) {
     const data = await k8sGet(`/api/v1/events?limit=${limit}`);
     if (!data?.items) return [];

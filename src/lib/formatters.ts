@@ -62,8 +62,8 @@ export function httpStatusCategoryColor(status: string): string {
 }
 
 export function barColor(pct: number, warn = 70, crit = 85): string {
-  if (pct >= crit) return "bg-red-500";
-  if (pct >= warn) return "bg-amber-500";
+  if (pct > crit) return "bg-red-500";
+  if (pct > warn) return "bg-amber-500";
   return "bg-emerald-500";
 }
 

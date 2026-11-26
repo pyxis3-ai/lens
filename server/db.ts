@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { config } from "./config";
+import type { Steal, StealHistory } from "../src/lib/types";
 
 interface ThresholdRow {
   id: string;
@@ -23,16 +24,42 @@ db.exec(`
     crit REAL NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_attacks_ts ON attacks(ts);
+  CREATE TABLE IF NOT EXISTS steal (
+    ts INTEGER NOT NULL,
+    percent REAL NOT NULL,
+    longest REAL NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_steal_ts ON steal(ts);
 `);
 
+const nowSec = () => Math.floor(Date.now() / 1000);
+
 setInterval(() => {
-  const cutoff = Math.floor((Date.now() - config.attackRetentionDays * 86400_000) / 1000);
+  const cutoff = nowSec() - config.retentionDays * 86400;
   db.run("DELETE FROM attacks WHERE ts < ?", [cutoff]);
+  db.run("DELETE FROM steal WHERE ts < ?", [cutoff]);
 }, config.cleanupInterval);
 
 export const store = {
   saveAttack(a: { ip: string; uri: string }) {
-    db.run("INSERT INTO attacks (ts, ip, uri) VALUES (?, ?, ?)", [Math.floor(Date.now() / 1000), a.ip, a.uri]);
+    db.run("INSERT INTO attacks (ts, ip, uri) VALUES (?, ?, ?)", [nowSec(), a.ip, a.uri]);
+  },
+
+  saveSteal(percent: number, longestMs: number) {
+    db.run("INSERT INTO steal (ts, percent, longest) VALUES (?, ?, ?)", [nowSec(), percent, longestMs]);
+  },
+
+  stealSince(ms: number): Steal | null {
+    const r = db.query("SELECT ROUND(AVG(percent), 1) AS percent, ROUND(MAX(longest), 1) AS longestMs, COUNT(*) AS samples FROM steal WHERE ts > ?").get(Math.floor(ms / 1000)) as Steal;
+    return r.samples ? r : null;
+  },
+
+  stealHistory(hours: number): StealHistory {
+    const bucket = Math.max(60, Math.round((hours * 3600) / 144));
+    const points = db
+      .query("SELECT (ts / ?1) * ?1 AS ts, ROUND(AVG(percent), 1) AS percent, ROUND(MAX(longest), 1) AS longestMs FROM steal WHERE ts > ?2 GROUP BY ts / ?1 ORDER BY ts")
+      .all(bucket, nowSec() - hours * 3600) as StealHistory["points"];
+    return { hours, bucket, points };
   },
 
   getThresholds(): Record<string, { warn: number; crit: number }> {
@@ -47,7 +74,7 @@ export const store = {
   },
 
   getAttackStats() {
-    const now = Math.floor(Date.now() / 1000);
+    const now = nowSec();
     return {
       last1h: (db.query("SELECT COUNT(*) as c FROM attacks WHERE ts > ?").get(now - 3600) as CountRow | null)?.c || 0,
       last24h: (db.query("SELECT COUNT(*) as c FROM attacks WHERE ts > ?").get(now - 86400) as CountRow | null)?.c || 0,

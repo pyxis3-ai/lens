@@ -84,6 +84,7 @@ const server = Bun.serve({
       if (path === "/api/events") return Response.json(await k8s.events(clampInt(q.get("limit"), 50, 1, 200)));
       if (path === "/api/security/nginx") return Response.json(await nginx.attacks(clampInt(q.get("lines"), 100, 1, 500)));
       if (path === "/api/llm") return Response.json(await llm.endpoints(q.get("force") === "1"));
+      if (path === "/api/steal") return Response.json(store.stealHistory(clampInt(q.get("hours"), 24, 1, 24 * config.retentionDays)));
       if (path === "/api/describe") {
         const kind = DESCRIBE_KINDS[q.get("kind") || ""];
         if (!kind) return Response.json({ error: "unknown kind" }, { status: 400 });
@@ -117,9 +118,7 @@ const server = Bun.serve({
       if (path === "/api/alerts/ack") return hasId ? Response.json(acknowledgeAlert(id)) : bad();
       if (path === "/api/alerts/dismiss") return hasId ? Response.json(dismissAlert(id)) : bad();
       if (path === "/api/alerts/thresholds") {
-        if (!hasId) return bad();
-        const clamp = (v: any) => Math.max(0, Math.min(100, parseFloat(v) || 0));
-        return Response.json(updateThreshold(id, clamp(body.warn), clamp(body.crit)));
+        return hasId ? Response.json(updateThreshold(id, body.warn, body.crit)) : bad();
       }
     }
 

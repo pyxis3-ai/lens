@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "server": "bun run server/index.ts",
+    "test": "DB_PATH=:memory: bun test",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "lint": "prettier --check .",
     "prepare": "git config core.hooksPath .githooks || true"

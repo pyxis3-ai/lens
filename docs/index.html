@@ -579,11 +579,14 @@
           </div>
           <div class="card">
             <h3><span class="mk">◆</span>Resource pressure</h3>
-            <p>Live per-node and per-pod CPU/memory from the metrics API, surfaced for multi-tenant serving where one heavy workload can starve its neighbours.</p>
+            <p>
+              Live per-node and per-pod CPU/memory from the metrics API, surfaced for multi-tenant serving where one heavy workload can starve its neighbours, plus the CPU time the hypervisor takes
+              from the node, measured even when the kernel reports none.
+            </p>
           </div>
           <div class="card">
             <h3><span class="mk">◆</span>Alerts &amp; thresholds</h3>
-            <p>Editable CPU/memory/disk/swap/load thresholds, OOMKill and crash-loop detection, plus cert-expiry warnings - pushed live over WebSocket with optional webhook.</p>
+            <p>Editable CPU/memory/disk/swap/load/steal thresholds, OOMKill and crash-loop detection, plus cert-expiry warnings - pushed live over WebSocket with optional webhook.</p>
           </div>
           <div class="card">
             <h3><span class="mk">◆</span>Security panel</h3>
