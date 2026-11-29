@@ -1,21 +1,22 @@
 import { k8s } from "./k8s";
 import { config } from "./config";
 
+export function probeTargets(ingresses: { namespace: string; hosts: string[]; healthPath: string }[]) {
+  const hosts = new Map<string, { namespace: string; path: string }>();
+  for (const ing of ingresses) {
+    for (const host of ing.hosts) {
+      if (host.includes("*")) continue;
+      const cur = hosts.get(host);
+      if (!cur) hosts.set(host, { namespace: ing.namespace, path: ing.healthPath });
+      else if (ing.healthPath !== "/" && cur.path === "/") cur.path = ing.healthPath;
+    }
+  }
+  return hosts;
+}
+
 export const health = {
   async check() {
-    const ingresses = await k8s.ingresses();
-    const hosts = new Map<string, { namespace: string; path: string }>();
-
-    for (const ing of ingresses) {
-      for (const host of ing.hosts) {
-        if (!host) continue;
-        const cur = hosts.get(host);
-        if (!cur) hosts.set(host, { namespace: ing.namespace, path: ing.healthPath });
-        else if (ing.healthPath !== "/" && cur.path === "/") cur.path = ing.healthPath;
-      }
-    }
-
-    const queue = hosts.entries();
+    const queue = probeTargets(await k8s.ingresses()).entries();
     const results: Awaited<ReturnType<typeof probe>>[] = [];
     await Promise.all(
       Array.from({ length: config.healthConcurrency }, async () => {
