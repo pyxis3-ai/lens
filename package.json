@@ -24,7 +24,7 @@
     "@types/bun": "^1.4.4",
     "@types/node": "*",
     "@vitejs/plugin-vue": "*",
-    "prettier": "latest",
+    "prettier": "^3.10.1",
     "typescript": "*",
     "vite": "*"
   }
