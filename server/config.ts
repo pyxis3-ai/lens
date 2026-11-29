@@ -27,6 +27,7 @@ export const config = {
   stealWindow: 600_000,
   tokenCacheTTL: 300_000,
   healthTimeout: 5000,
+  healthConcurrency: 4,
   webhookTimeout: 5000,
   nginxCacheTTL: 10000,
   nginxLogLines: 500,
