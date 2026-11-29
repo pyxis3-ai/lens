@@ -259,6 +259,9 @@ export const k8s = {
       ...meta(i),
       class: i.spec?.ingressClassName || i.metadata.annotations?.["kubernetes.io/ingress.class"] || "",
       hosts: i.spec?.rules?.map((r: any) => r.host).filter(Boolean) || [],
+      routes:
+        i.spec?.rules?.flatMap((r: any) => (r.http?.paths || []).map((p: any) => ({ host: r.host, path: p.path || "/", service: p.backend?.service?.name, port: p.backend?.service?.port?.number }))) ||
+        [],
       healthPath: i.metadata.annotations?.["lens.pyxis3.ai/health-path"] || "/",
       address: i.status?.loadBalancer?.ingress?.[0]?.ip || "",
       tls: !!i.spec?.tls?.length,
