@@ -27,6 +27,8 @@ export const health = {
   },
 };
 
+export const answering = (res: Response) => res.status < 500 || (res.status === 503 && res.headers.has("retry-after"));
+
 async function probe(host: string, { namespace, path }: { namespace: string; path: string }) {
   const url = `https://${host}${path}`;
   const start = performance.now();
@@ -37,7 +39,7 @@ async function probe(host: string, { namespace, path }: { namespace: string; pat
       signal: AbortSignal.timeout(config.healthTimeout),
       tls: { rejectUnauthorized: false },
     });
-    return { name: host.split(".")[0], host, namespace, status: res.status, ok: res.status < 500, latency: Math.round(performance.now() - start) };
+    return { name: host.split(".")[0], host, namespace, status: res.status, ok: answering(res), latency: Math.round(performance.now() - start) };
   } catch (e: any) {
     return { name: host.split(".")[0], host, namespace, status: 0, ok: false, latency: Math.round(performance.now() - start), error: e.message?.slice(0, 80) };
   }
