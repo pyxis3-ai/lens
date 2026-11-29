@@ -148,4 +148,5 @@ const server = Bun.serve({
 });
 
 startMonitoring();
+process.once("SIGTERM", () => void server.stop().then(() => process.exit(0)));
 console.log(`Lens server running on http://localhost:${server.port}`);

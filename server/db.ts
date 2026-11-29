@@ -12,6 +12,7 @@ interface CountRow {
 }
 
 const db = new Database(config.dbPath, { create: true });
+db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS attacks (
