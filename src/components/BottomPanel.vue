@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Bell, HeartPulse, Server, Shield, ScrollText, Terminal, HardDrive, ChevronDown, ChevronUp } from "@lucide/vue";
+import { Bell, HeartPulse, Shield, ScrollText, Terminal, ChevronDown, ChevronUp } from "@lucide/vue";
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
-import { activeAlerts, services, nodes, security, panelTab, diskReport } from "../lib/ws";
+import { activeAlerts, services, security, panelTab, diskReport } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
 import HealthPanel from "./HealthPanel.vue";
 import NodePanel from "./NodePanel.vue";
@@ -12,11 +12,9 @@ import DiskPanel from "./DiskPanel.vue";
 import StealPanel from "./StealPanel.vue";
 import SystemPanel from "./SystemPanel.vue";
 
-const HOST_TABS = ["terminal", "disk"] as const;
-const ICONS = { alerts: Bell, health: HeartPulse, node: Server, security: Shield, events: ScrollText, terminal: Terminal, disk: HardDrive };
-const TITLES = { alerts: "Alerts", health: "Health of every host", node: "Node", security: "Security", events: "Events and certificates", terminal: "Terminal on the server", disk: "Disk" };
-const tabs = computed(() => (["alerts", "health", "node", "security", "events"] as const).concat(diskReport.value?.available ? HOST_TABS : ([] as never[])));
-const nodeFaults = computed(() => nodes.value.reduce((n, node) => n + node.conditions.length + (node.status === "Ready" ? 0 : 1), 0));
+const ICONS = { alerts: Bell, health: HeartPulse, security: Shield, events: ScrollText, terminal: Terminal };
+const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events and certificates", terminal: "Terminal on the server" };
+const tabs = computed(() => [...(["alerts", "health", "security", "events"] as const), ...(diskReport.value?.available ? (["terminal"] as const) : [])]);
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
 const healthy = computed(() => services.value.filter((s) => s.ok).length);
@@ -50,14 +48,13 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <component :is="ICONS[t]" :size="14" />
         <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
-        <span v-if="t === 'node' && nodeFaults" class="text-red-400">{{ nodeFaults }}</span>
         <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>
       </button>
       <SystemPanel class="ml-auto" />
       <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-2" />
     </div>
     <div v-show="panelTab" class="border-t border-zinc-800/50" :style="{ height: height + 'px' }">
-      <ExecTerminal v-if="terminalStarted" v-show="panelTab === 'terminal'" path="/ws/node" />
+      <ExecTerminal v-if="terminalStarted" v-show="panelTab === 'terminal'" class="px-3 py-2" path="/ws/node" />
       <div v-if="panelTab !== 'terminal'" class="h-full overflow-auto px-3 py-2">
         <AlertsPanel v-if="panelTab === 'alerts'" />
         <HealthPanel v-else-if="panelTab === 'health'" :services="services" />

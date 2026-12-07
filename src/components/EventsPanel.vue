@@ -16,7 +16,7 @@ const expandedEvent = ref(-1);
     <div class="flex items-center gap-1 mb-2">
       <button v-for="t in EVENT_VIEWS" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
         {{ t }}
-        <span class="text-zinc-600 ml-0.5">{{ t === "events" ? events.length : certificates.length }}</span>
+        <span class="tab-count">{{ t === "events" ? events.length : certificates.length }}</span>
       </button>
       <button @click="loadEvents" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>

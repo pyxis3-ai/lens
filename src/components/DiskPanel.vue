@@ -7,7 +7,7 @@ import { barColor, formatBytes, timeAgo } from "../lib/formatters";
 const sum = (items: { bytes: number | null }[]) => items.reduce((s, i) => s + (i.bytes ?? 0), 0);
 const volumeBytes = computed(() => sum(diskReport.value?.volumes ?? []));
 const unused = computed(() => (diskReport.value?.images ?? []).filter((i) => !i.used));
-const label = (image: { names: string[]; digest: string }) => image.names.join(", ") || image.digest.slice(7, 19);
+const label = (image: { names: string[]; refs: string[] }) => image.names.join(", ") || image.refs[0].replace(/^docker\.io\/(library\/)?/, "").replace(/@?sha256:(.{12}).*/, " (untagged, $1)");
 
 async function rescan() {
   await postJson("/api/disk/scan", {});
@@ -39,20 +39,24 @@ onUnmounted(() => clearInterval(timer));
         <span class="text-zinc-500"
           >free <span class="text-zinc-300">{{ formatBytes(system.disk.free) }}</span></span
         >
-        <span class="text-zinc-500"
-          >volumes <span class="text-zinc-300">{{ formatBytes(volumeBytes) }}</span></span
-        >
-        <span class="text-zinc-500"
-          >everything else <span class="text-zinc-300">{{ formatBytes(Math.max(system.disk.used - volumeBytes, 0)) }}</span></span
-        >
+        <template v-if="diskReport.available && !diskReport.scanning">
+          <span class="text-zinc-500"
+            >volumes <span class="text-zinc-300">{{ formatBytes(volumeBytes) }}</span></span
+          >
+          <span class="text-zinc-500"
+            >everything else <span class="text-zinc-300">{{ formatBytes(Math.max(system.disk.used - volumeBytes, 0)) }}</span></span
+          >
+        </template>
       </template>
       <span v-if="diskReport.error" class="text-red-400">{{ diskReport.error }}</span>
-      <span class="text-zinc-600 ml-auto" :class="diskReport.scanning && 'animate-pulse'">{{
-        diskReport.scanning ? "measuring..." : diskReport.scannedAt ? `measured ${timeAgo(new Date(diskReport.scannedAt).toISOString())} ago` : ""
-      }}</span>
-      <button class="icon-btn" title="Measure again" @click="rescan"><RefreshCw :size="13" /></button>
+      <template v-if="diskReport.available">
+        <span class="text-zinc-600 ml-auto" :class="diskReport.scanning && 'animate-pulse'">{{
+          diskReport.scanning ? "measuring..." : diskReport.scannedAt ? `measured ${timeAgo(new Date(diskReport.scannedAt).toISOString())} ago` : ""
+        }}</span>
+        <button class="icon-btn" title="Measure again" @click="rescan"><RefreshCw :size="13" /></button>
+      </template>
     </div>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 items-start">
+    <div v-if="diskReport.available" class="grid grid-cols-1 xl:grid-cols-2 gap-2 items-start">
       <div class="card overflow-x-auto">
         <div class="text-zinc-500 mb-1">VOLUMES ({{ diskReport.volumes?.length ?? 0 }})</div>
         <table class="data">

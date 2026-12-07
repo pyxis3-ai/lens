@@ -29,11 +29,8 @@ const facts = computed(() => {
       ],
     },
     {
-      title: `DISK ${s.disk.percent}%`,
+      title: "MACHINE",
       rows: [
-        ["used", formatBytes(s.disk.used)],
-        ["free", formatBytes(s.disk.free)],
-        ["total", formatBytes(s.disk.total)],
         ["uptime", formatUptime(s.uptime)],
         ["processes", s.processes],
       ],

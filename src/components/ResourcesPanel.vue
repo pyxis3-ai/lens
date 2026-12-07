@@ -173,7 +173,7 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
   <div>
     <div class="flex items-center gap-1 mb-2 flex-wrap">
       <button v-for="t in RESOURCE_TYPES" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
-        {{ t }}<span class="text-zinc-600 ml-0.5">{{ count(t) }}</span
+        {{ t }}<span class="tab-count">{{ count(t) }}</span
         ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
       </button>
       <select v-model="namespaceFilter" class="field ml-auto max-w-28" title="Namespace">
