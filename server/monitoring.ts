@@ -9,16 +9,19 @@ import { store } from "./db";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
+const LATEST = new Map<string, string>();
 
 export function addClient(ws: any) {
   WS_CLIENTS.add(ws);
+  for (const msg of LATEST.values()) ws.send(msg);
 }
 export function removeClient(ws: any) {
   WS_CLIENTS.delete(ws);
 }
 
-function broadcast(type: string, data: any) {
+export function broadcast(type: string, data: any) {
   const msg = JSON.stringify({ type, data, ts: Date.now() });
+  LATEST.set(type, msg);
   for (const ws of WS_CLIENTS) {
     try {
       ws.send(msg);
