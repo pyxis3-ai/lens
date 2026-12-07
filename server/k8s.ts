@@ -59,12 +59,11 @@ function parseCpu(v: string): number {
   return parseFloat(v) * 1000;
 }
 
-function parseMem(v: string): number {
-  if (!v) return 0;
-  if (v.endsWith("Ki")) return parseInt(v) * 1024;
-  if (v.endsWith("Mi")) return parseInt(v) * 1048576;
-  if (v.endsWith("Gi")) return parseInt(v) * 1073741824;
-  return parseInt(v);
+const UNITS: Record<string, number> = { Ki: 2 ** 10, Mi: 2 ** 20, Gi: 2 ** 30, Ti: 2 ** 40, k: 1e3, M: 1e6, G: 1e9, T: 1e12, m: 1e-3 };
+
+export function parseMem(v: string): number {
+  const unit = v?.match(/^([0-9.]+)([A-Za-z]+)$/);
+  return unit ? parseFloat(unit[1]) * (UNITS[unit[2]] ?? 1) : parseFloat(v) || 0;
 }
 
 const list = async (path: string, shape: (item: any) => any): Promise<any[]> => ((await k8sGet(path))?.items || []).map(shape);

@@ -31,11 +31,11 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
       @pointerdown="($event.target as HTMLElement).setPointerCapture($event.pointerId)"
       @pointermove="resize"
     />
-    <div class="flex items-center gap-1 px-2 sm:px-3 py-1 text-xs">
+    <div class="flex items-center gap-1 px-2 sm:px-3 py-1 text-xs cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
       <button
         v-for="t in TABS"
         :key="t"
-        @click="panelTab = panelTab === t ? null : t"
+        @click.stop="panelTab = panelTab === t ? null : t"
         :class="panelTab === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-400 hover:bg-zinc-800'"
         class="px-2 py-0.5 uppercase tracking-wider rounded-sm transition-colors"
       >
@@ -44,9 +44,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
       </button>
       <span class="text-zinc-700 ml-auto hidden sm:inline">`:panel</span>
-      <button @click="panelTab = panelTab ? null : 'alerts'" class="text-zinc-500 hover:text-zinc-300 px-1 ml-auto sm:ml-0" :title="panelTab ? 'Collapse' : 'Expand'">
-        {{ panelTab ? "▾" : "▴" }}
-      </button>
+      <span class="text-zinc-500 px-1 ml-auto sm:ml-0">{{ panelTab ? "▾" : "▴" }}</span>
     </div>
     <div v-if="panelTab" class="overflow-auto border-t border-zinc-800/50" :style="{ height: height + 'px' }">
       <AlertsPanel v-if="panelTab === 'alerts'" />
