@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import { Bell, HeartPulse, Server, ChevronDown, ChevronUp } from "@lucide/vue";
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { activeAlerts, services, panelTab } from "../lib/ws";
+import { activeAlerts, services, nodes, panelTab } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
 import HealthPanel from "./HealthPanel.vue";
+import NodeBar from "./NodeBar.vue";
+import StealPanel from "./StealPanel.vue";
+import SystemPanel from "./SystemPanel.vue";
 
-const TABS = ["alerts", "health"] as const;
+const TABS = ["alerts", "health", "node"] as const;
+const ICONS = { alerts: Bell, health: HeartPulse, node: Server };
+const nodeFaults = computed(() => nodes.value.reduce((n, node) => n + node.conditions.length + (node.status === "Ready" ? 0 : 1), 0));
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
 const healthy = computed(() => services.value.filter((s) => s.ok).length);
@@ -31,24 +37,28 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
       @pointerdown="($event.target as HTMLElement).setPointerCapture($event.pointerId)"
       @pointermove="resize"
     />
-    <div class="flex items-center gap-1 px-2 sm:px-3 py-1 text-xs cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
+    <div class="flex items-center gap-1 flex-wrap px-2 sm:px-3 py-1 text-xs cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
       <button
         v-for="t in TABS"
         :key="t"
+        :title="t"
         @click.stop="panelTab = panelTab === t ? null : t"
         :class="panelTab === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-400 hover:bg-zinc-800'"
-        class="px-2 py-0.5 uppercase tracking-wider rounded-sm transition-colors"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm transition-colors"
       >
-        {{ t }}
+        <component :is="ICONS[t]" :size="14" />
         <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
+        <span v-if="t === 'node' && nodeFaults" class="text-red-400">{{ nodeFaults }}</span>
       </button>
-      <span class="text-zinc-700 ml-auto hidden sm:inline">`:panel</span>
-      <span class="text-zinc-500 px-1 ml-auto sm:ml-0">{{ panelTab ? "▾" : "▴" }}</span>
+      <SystemPanel class="ml-auto" />
+      <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-2" />
     </div>
     <div v-if="panelTab" class="overflow-auto border-t border-zinc-800/50" :style="{ height: height + 'px' }">
       <AlertsPanel v-if="panelTab === 'alerts'" />
-      <HealthPanel v-else :services="services" />
+      <HealthPanel v-else-if="panelTab === 'health'" :services="services" />
+      <NodeBar v-else-if="panelTab === 'node'" />
+      <StealPanel v-else />
     </div>
   </div>
 </template>

@@ -26,3 +26,8 @@ body {
 .row-hover:hover {
   background: rgba(39, 39, 42, 0.3);
 }
+
+svg.lucide {
+  display: inline-block;
+  vertical-align: -0.15em;
+}

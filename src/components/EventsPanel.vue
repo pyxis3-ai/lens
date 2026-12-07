@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RefreshCw, TriangleAlert } from "@lucide/vue";
 import { ref } from "vue";
 import { events, certificates, loadEvents } from "../lib/ws";
 import { timeAgo, daysUntil } from "../lib/formatters";
@@ -29,7 +30,7 @@ const expandedEvent = ref(-1);
         {{ t }}
         <span class="text-zinc-600 ml-0.5">{{ t === "events" ? events.length : certificates.length }}</span>
       </button>
-      <button @click="loadEvents" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto">↻</button>
+      <button @click="loadEvents" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
     <div v-if="active === 'events'">
@@ -54,7 +55,7 @@ const expandedEvent = ref(-1);
                 @click="expandedEvent = expandedEvent === i ? -1 : i"
               >
                 <td class="px-2 py-0.5 text-zinc-600 whitespace-nowrap">{{ timeAgo(e.time) }}</td>
-                <td class="px-2 py-0.5" :class="e.type === 'Warning' ? 'text-amber-400' : 'text-zinc-500'">{{ e.type === "Warning" ? "⚠" : "·" }}</td>
+                <td class="px-2 py-0.5" :class="e.type === 'Warning' ? 'text-amber-400' : 'text-zinc-500'"><TriangleAlert v-if="e.type === 'Warning'" :size="12" /><template v-else>·</template></td>
                 <td class="px-2 py-0.5 text-zinc-500">{{ e.namespace }}</td>
                 <td class="px-2 py-0.5 max-w-36 truncate">{{ e.object }}</td>
                 <td class="px-2 py-0.5">{{ e.reason }}</td>

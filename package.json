@@ -14,11 +14,12 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "vue": "*",
+    "@lucide/vue": "^1.88.0",
     "@tailwindcss/vite": "*",
-    "tailwindcss": "*",
+    "@xterm/addon-fit": "*",
     "@xterm/xterm": "*",
-    "@xterm/addon-fit": "*"
+    "tailwindcss": "*",
+    "vue": "*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

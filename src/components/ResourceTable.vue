@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from "@lucide/vue";
 import { ref, onMounted, onUnmounted } from "vue";
 import type { ResourceCol } from "../lib/types";
 
@@ -57,7 +58,9 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
             <td :colspan="cols.length + ($slots.actions ? 1 : 0)" class="p-0">
               <div class="px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50 flex items-center justify-between">
                 <span class="text-emerald-400">describe</span>
-                <span class="text-zinc-600">esc <button @click.stop="close" class="text-zinc-500 hover:text-zinc-300 ml-1">✕</button></span>
+                <span class="text-zinc-600"
+                  >esc <button @click.stop="close" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button
+                ></span>
               </div>
               <div class="overflow-auto max-h-96 p-2">
                 <pre v-if="dLoading" class="text-xs text-zinc-600 animate-pulse">loading...</pre>

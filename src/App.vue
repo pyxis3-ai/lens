@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Boxes, Shield, ScrollText, RefreshCw } from "@lucide/vue";
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
-import { connect, system, pods, security, nginxStats, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
-import SystemPanel from "./components/SystemPanel.vue";
+import { connect, pods, security, nginxStats, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
 import SecurityPanel from "./components/SecurityPanel.vue";
 import EventsPanel from "./components/EventsPanel.vue";
 import NginxPanel from "./components/NginxPanel.vue";
@@ -9,10 +9,10 @@ import AttackLog from "./components/AttackLog.vue";
 import SSHPanel from "./components/SSHPanel.vue";
 import BottomPanel from "./components/BottomPanel.vue";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
-import NodeBar from "./components/NodeBar.vue";
 
 type Section = "resources" | "security" | "events";
 const SECTIONS: Section[] = ["resources", "security", "events"];
+const SECTION_ICONS = { resources: Boxes, security: Shield, events: ScrollText };
 
 const selectedSection = ref<Section>("resources");
 const searchEl = ref<HTMLInputElement | null>(null);
@@ -110,22 +110,18 @@ onUnmounted(() => {
 
 <template>
   <div class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
-    <header class="sticky top-0 z-20 bg-zinc-950 border-b border-zinc-800">
-      <SystemPanel :data="system" />
-    </header>
     <div class="flex-1 p-2 sm:p-3 space-y-2">
-      <NodeBar />
-
       <div class="flex items-center gap-1 border-b border-zinc-800 pb-1.5 pt-1">
         <nav class="flex gap-0.5">
           <button
             v-for="t in SECTIONS"
             :key="t"
+            :title="t"
             @click="selectedSection = t"
             :class="selectedSection === t ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:bg-zinc-800'"
-            class="px-2 sm:px-3 py-0.5 text-xs uppercase tracking-wider transition-colors rounded-sm"
+            class="px-2 sm:px-3 py-0.5 text-xs transition-colors rounded-sm"
           >
-            {{ t }}
+            <component :is="SECTION_ICONS[t]" :size="14" />
             <template v-if="t === 'resources'">
               <span class="opacity-60 ml-1">{{ runningCount }}/{{ podCount }}</span
               ><span v-if="issueCount" class="text-amber-300 ml-0.5">{{ issueCount }}</span>
@@ -167,7 +163,7 @@ onUnmounted(() => {
           >
             {{ t }}
           </button>
-          <button @click="loadAttacks" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto">↻</button>
+          <button @click="loadAttacks" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
         </div>
         <SecurityPanel v-if="securityView === 'fail2ban'" :data="security" />
         <NginxPanel v-else-if="securityView === 'traffic'" :data="nginxStats" />

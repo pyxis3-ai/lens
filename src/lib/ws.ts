@@ -35,7 +35,7 @@ export const sshAttacks = ref<{
 } | null>(null);
 export const namespaceFilter = ref<string>("");
 export const searchFilter = ref("");
-export const panelTab = ref<"alerts" | "health" | null>(null);
+export const panelTab = ref<"alerts" | "health" | "node" | "steal" | null>(null);
 export function shown<T extends { namespace: string; name: string }>(items: T[]): T[] {
   const q = searchFilter.value.trim().toLowerCase();
   return items.filter((i) => (!namespaceFilter.value || i.namespace === namespaceFilter.value) && (!q || i.name.includes(q) || i.namespace.includes(q)));

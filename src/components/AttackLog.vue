@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RefreshCw } from "@lucide/vue";
 import { ref } from "vue";
 import { attacks, attackStats, loadAttacks } from "../lib/ws";
 import { httpStatusColor } from "../lib/formatters";
@@ -17,7 +18,7 @@ const expandedRow = ref(-1);
       <span class="text-zinc-400"
         >24h:<span class="text-amber-400">{{ attackStats.last24h }}</span></span
       >
-      <button @click="loadAttacks" class="text-zinc-600 hover:text-zinc-400">↻</button>
+      <button @click="loadAttacks" class="text-zinc-600 hover:text-zinc-400" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
     <div v-if="attackStats?.topIPs?.length" class="flex gap-3 mb-2 text-xs flex-wrap items-center">

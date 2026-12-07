@@ -1,63 +1,59 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import type { SystemMetrics } from "../lib/types";
+import { Cpu, Hourglass, MemoryStick, ArrowLeftRight, HardDrive, Network, Gauge, Clock } from "@lucide/vue";
+import { computed } from "vue";
 import { formatUptime, formatRate, barColor, metricColor } from "../lib/formatters";
-import { alertThresholds, connected } from "../lib/ws";
-import StealPanel from "./StealPanel.vue";
+import { alertThresholds, connected, panelTab, system } from "../lib/ws";
 
-defineProps<{ data: SystemMetrics | null }>();
-const showSteal = ref(false);
 const st = computed(() => alertThresholds.value.steal);
 </script>
 
 <template>
-  <div v-if="data" class="px-3 sm:px-4 py-1.5 text-xs flex items-center gap-3 flex-wrap">
-    <div class="flex items-center gap-1">
-      <span class="text-zinc-500">CPU</span>
+  <div v-if="system" class="flex items-center gap-3 flex-wrap justify-end">
+    <div class="flex items-center gap-1" title="CPU">
+      <Cpu :size="13" class="text-zinc-500" />
       <div class="h-3 bg-zinc-800 rounded-sm w-12 overflow-hidden relative">
-        <div :class="barColor(data.cpu.percent)" class="h-full" :style="{ width: data.cpu.percent + '%' }" />
-        <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ data.cpu.percent }}%</span>
+        <div :class="barColor(system.cpu.percent)" class="h-full" :style="{ width: system.cpu.percent + '%' }" />
+        <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ system.cpu.percent }}%</span>
       </div>
     </div>
     <button
-      v-if="data.cpu.steal"
-      @click="showSteal = !showSteal"
-      class="flex items-center gap-1 hover:bg-zinc-800 rounded px-1 -mx-1"
-      :title="`The hypervisor took ${data.cpu.steal.percent}% of CPU time across the last ${data.cpu.steal.samples} samples; longest pause ${data.cpu.steal.longestMs} ms. Click for history.`"
+      v-if="system.cpu.steal"
+      @click.stop="panelTab = panelTab === 'steal' ? null : 'steal'"
+      :class="panelTab === 'steal' ? 'bg-zinc-700' : 'hover:bg-zinc-800'"
+      class="flex items-center gap-1 rounded px-1 -mx-1"
+      :title="`CPU steal: the hypervisor took ${system.cpu.steal.percent}% of CPU time across the last ${system.cpu.steal.samples} samples; longest pause ${system.cpu.steal.longestMs} ms. Click for history.`"
     >
-      <span class="text-zinc-500">STL</span>
+      <Hourglass :size="13" class="text-zinc-500" />
       <div class="h-3 bg-zinc-800 rounded-sm w-10 overflow-hidden">
-        <div :class="barColor(data.cpu.steal.percent, st?.warn, st?.crit)" class="h-full" :style="{ width: data.cpu.steal.percent + '%' }" />
+        <div :class="barColor(system.cpu.steal.percent, st?.warn, st?.crit)" class="h-full" :style="{ width: system.cpu.steal.percent + '%' }" />
       </div>
-      <span :class="metricColor(data.cpu.steal.percent, st?.warn, st?.crit)">{{ data.cpu.steal.percent }}%</span>
-      <span class="text-zinc-600">{{ data.cpu.steal.longestMs }}ms</span>
+      <span :class="metricColor(system.cpu.steal.percent, st?.warn, st?.crit)">{{ system.cpu.steal.percent }}%</span>
+      <span class="text-zinc-600">{{ system.cpu.steal.longestMs }}ms</span>
     </button>
-    <div class="flex items-center gap-1">
-      <span class="text-zinc-500">MEM</span>
+    <div class="flex items-center gap-1" title="Memory">
+      <MemoryStick :size="13" class="text-zinc-500" />
       <div class="h-3 bg-zinc-800 rounded-sm w-12 overflow-hidden relative">
-        <div :class="barColor(data.memory.percent)" class="h-full" :style="{ width: data.memory.percent + '%' }" />
-        <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ data.memory.percent }}%</span>
+        <div :class="barColor(system.memory.percent)" class="h-full" :style="{ width: system.memory.percent + '%' }" />
+        <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ system.memory.percent }}%</span>
       </div>
     </div>
-    <div class="flex items-center gap-1">
-      <span class="text-zinc-500">SWP</span>
-      <div class="h-3 bg-zinc-800 rounded-sm w-10 overflow-hidden"><div :class="barColor(data.swap.percent, 20, 50)" class="h-full" :style="{ width: data.swap.percent + '%' }" /></div>
-      <span :class="metricColor(data.swap.percent, 20, 50)">{{ data.swap.percent }}%</span>
+    <div class="flex items-center gap-1" title="Swap">
+      <ArrowLeftRight :size="13" class="text-zinc-500" />
+      <span :class="metricColor(system.swap.percent, 20, 50)">{{ system.swap.percent }}%</span>
     </div>
-    <div class="flex items-center gap-1">
-      <span class="text-zinc-500">DSK</span>
-      <div class="h-3 bg-zinc-800 rounded-sm w-10 overflow-hidden"><div :class="barColor(data.disk.percent, 70, 90)" class="h-full" :style="{ width: data.disk.percent + '%' }" /></div>
-      <span :class="metricColor(data.disk.percent, 70, 90)">{{ data.disk.percent }}%</span>
+    <div class="flex items-center gap-1" title="Disk">
+      <HardDrive :size="13" class="text-zinc-500" />
+      <div class="h-3 bg-zinc-800 rounded-sm w-10 overflow-hidden"><div :class="barColor(system.disk.percent, 70, 90)" class="h-full" :style="{ width: system.disk.percent + '%' }" /></div>
+      <span :class="metricColor(system.disk.percent, 70, 90)">{{ system.disk.percent }}%</span>
     </div>
-    <div class="flex items-center gap-2 text-zinc-600 ml-auto">
-      <span><span class="text-emerald-400">↓</span>{{ formatRate(data.network.rxRate) }}</span>
-      <span><span class="text-blue-400">↑</span>{{ formatRate(data.network.txRate) }}</span>
-      <span>tcp:{{ data.network.connections }}</span>
-      <span>load:{{ data.cpu.load1.toFixed(1) }}</span>
-      <span>up:{{ formatUptime(data.uptime) }}</span>
-      <span :class="connected ? 'text-emerald-400' : 'text-red-400'" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
+    <div class="hidden md:flex items-center gap-2 text-zinc-600">
+      <span title="Network in"><span class="text-emerald-400">↓</span>{{ formatRate(system.network.rxRate) }}</span>
+      <span title="Network out"><span class="text-blue-400">↑</span>{{ formatRate(system.network.txRate) }}</span>
+      <span title="Open TCP connections"><Network :size="12" /> {{ system.network.connections }}</span>
+      <span title="Load average, 1 minute"><Gauge :size="12" /> {{ system.cpu.load1.toFixed(1) }}</span>
+      <span title="Uptime"><Clock :size="12" /> {{ formatUptime(system.uptime) }}</span>
     </div>
+    <span :class="connected ? 'text-emerald-400' : 'text-red-400'" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
   </div>
-  <div v-else class="px-3 sm:px-4 py-1.5 text-zinc-600 text-xs animate-pulse">connecting...</div>
-  <StealPanel v-if="data?.cpu.steal && showSteal" @close="showSteal = false" />
+  <div v-else class="text-zinc-600 animate-pulse">connecting...</div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RefreshCw, ArrowUpDown, RotateCw } from "@lucide/vue";
 import { ref, computed } from "vue";
 import { pods, deployments, statefulsets, pvcs, ingresses, k8sServices, daemonsets, replicasets, cronjobs, jobs, configmaps, secrets, loadResources, shown, llmEndpoints, postJson } from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
@@ -159,7 +160,7 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
       >
         {{ t }}<span class="text-zinc-600 ml-0.5">{{ count(t) }}</span>
       </button>
-      <button @click="loadResources" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto">↻</button>
+      <button @click="loadResources" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
     <LLMPanel v-if="active === 'llm'" />
@@ -168,8 +169,8 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
 
     <ResourceTable v-else-if="active === 'deploy'" :rows="filtered.deploy" :cols="cols.deploy" :kind="kinds.deploy">
       <template #actions="{ row }">
-        <button @click="scale(row.namespace, row.name)" class="text-zinc-600 hover:text-blue-400 mr-1" title="Scale">⇕</button>
-        <button @click="restart(row.namespace, row.name)" class="text-zinc-600 hover:text-amber-400" title="Restart">↻</button>
+        <button @click="scale(row.namespace, row.name)" class="text-zinc-600 hover:text-blue-400 mr-1" title="Scale"><ArrowUpDown :size="12" /></button>
+        <button @click="restart(row.namespace, row.name)" class="text-zinc-600 hover:text-amber-400" title="Restart"><RotateCw :size="12" /></button>
       </template>
     </ResourceTable>
 

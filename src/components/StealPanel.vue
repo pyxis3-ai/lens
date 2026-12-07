@@ -2,8 +2,6 @@
 import { computed, ref, watch } from "vue";
 import { alertThresholds, loadSteal, stealHistory } from "../lib/ws";
 
-defineEmits<{ close: [] }>();
-
 const RANGES = { "24h": 24, "7d": 168, "30d": 720 } as const;
 const W = 6;
 const H = 56;
@@ -60,7 +58,7 @@ const readout = computed(() => {
 </script>
 
 <template>
-  <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2 text-xs">
+  <div class="px-3 py-2 text-xs">
     <div class="flex items-center gap-2 mb-1.5">
       <span class="text-zinc-500">CPU STEAL</span>
       <span class="text-zinc-600 hidden sm:inline">time the hypervisor gave to other machines while this one had work to run</span>
@@ -75,7 +73,6 @@ const readout = computed(() => {
           {{ r }}
         </button>
       </div>
-      <button @click="$emit('close')" class="text-zinc-600 hover:text-zinc-400">close</button>
     </div>
     <div class="text-zinc-300 mb-1.5">{{ readout }}</div>
     <div v-for="c in charts" :key="c.key" class="mb-1.5">

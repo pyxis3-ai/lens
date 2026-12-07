@@ -4,7 +4,7 @@ import { formatBytes, timeAgo } from "../lib/formatters";
 </script>
 
 <template>
-  <div v-if="nodes.length" class="flex flex-wrap gap-2">
+  <div class="flex flex-wrap gap-2 p-2">
     <div v-for="n in nodes" :key="n.name" class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-1 flex-1 min-w-0">
       <div class="flex items-center gap-3 text-xs flex-wrap">
         <span :class="n.status === 'Ready' ? 'text-emerald-400' : 'text-red-400'">{{ n.status === "Ready" ? "●" : "✕" }}</span>
