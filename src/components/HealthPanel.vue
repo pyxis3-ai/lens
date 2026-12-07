@@ -7,7 +7,7 @@ const sorted = computed(() => [...props.services].sort((a, b) => Number(a.ok) - 
 </script>
 
 <template>
-  <div class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-6 px-3 py-2 text-xs">
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-6">
     <a
       v-for="svc in sorted"
       :key="svc.host"

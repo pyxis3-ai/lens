@@ -7,6 +7,7 @@ import { store } from "./db";
 import { addClient, removeClient, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
 import { startExec, execMessage, stopExec } from "./exec";
 import { llm } from "./llm";
+import { disk, nodeShell } from "./host";
 
 function clampInt(val: string | null, fallback: number, min: number, max: number): number {
   const n = parseInt(val || String(fallback));
@@ -15,6 +16,7 @@ function clampInt(val: string | null, fallback: number, min: number, max: number
 
 const GET_ROUTES: Record<string, () => unknown> = {
   "/api/health": () => ({ status: "ok" }),
+  "/api/disk": () => disk.report(),
   "/api/pvcs": () => k8s.pvcs(),
   "/api/deployments": () => k8s.deployments(),
   "/api/statefulsets": () => k8s.statefulsets(),
@@ -64,7 +66,12 @@ const server = Bun.serve({
         pod = q.get("pod") || "",
         container = q.get("container") || "";
       if (!namespace || !pod || !container) return new Response("namespace, pod, and container required", { status: 400 });
-      if ((server.upgrade as any)(req, { data: { type: "exec", namespace, pod, container } })) return;
+      if ((server.upgrade as any)(req, { data: { type: "exec", namespace, pod, container, command: ["/bin/sh"], label: `${namespace}/${pod}:${container}` } })) return;
+      return new Response("WebSocket upgrade failed", { status: 400 });
+    }
+    if (path === "/ws/node") {
+      if (!config.hostAccess) return new Response("Host access is off", { status: 404 });
+      if ((server.upgrade as any)(req, { data: await nodeShell() })) return;
       return new Response("WebSocket upgrade failed", { status: 400 });
     }
 
@@ -115,6 +122,8 @@ const server = Bun.serve({
         if (isNaN(r) || r < 0 || r > config.maxReplicas) return bad(`replicas must be 0-${config.maxReplicas}`);
         return Response.json(await k8s.scaleDeployment(namespace, name, r));
       }
+      if (path === "/api/disk/scan" && config.hostAccess) return Response.json({ ok: true, started: disk.scan() });
+      if (path === "/api/disk/prune" && config.hostAccess) return Response.json(await disk.prune());
       if (path === "/api/alerts/ack") return hasId ? Response.json(acknowledgeAlert(id)) : bad();
       if (path === "/api/alerts/dismiss") return hasId ? Response.json(dismissAlert(id)) : bad();
       if (path === "/api/alerts/thresholds") {
@@ -148,5 +157,6 @@ const server = Bun.serve({
 });
 
 startMonitoring();
+disk.start();
 process.once("SIGTERM", () => void server.stop().then(() => process.exit(0)));
 console.log(`Lens server running on http://localhost:${server.port}`);

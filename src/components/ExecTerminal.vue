@@ -3,7 +3,7 @@ import { ref, watch, onUnmounted, nextTick } from "vue";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 
-const props = defineProps<{ namespace: string; pod: string; container: string }>();
+const props = defineProps<{ path: string }>();
 const termEl = ref<HTMLElement | null>(null);
 let terminal: Terminal | null = null;
 let fitAddon: FitAddon | null = null;
@@ -14,7 +14,7 @@ function connect() {
   cleanup();
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const url = `${proto}//${location.host}/ws/exec?namespace=${encodeURIComponent(props.namespace)}&pod=${encodeURIComponent(props.pod)}&container=${encodeURIComponent(props.container)}`;
+  const url = `${proto}//${location.host}${props.path}`;
 
   terminal = new Terminal({
     cursorBlink: true,
@@ -102,7 +102,7 @@ function cleanup() {
   fitAddon = null;
 }
 
-watch(() => `${props.namespace}/${props.pod}/${props.container}`, connect, { immediate: true });
+watch(() => props.path, connect, { immediate: true });
 onUnmounted(cleanup);
 </script>
 

@@ -58,18 +58,12 @@ const readout = computed(() => {
 </script>
 
 <template>
-  <div class="px-3 py-2 text-xs">
+  <div>
     <div class="flex items-center gap-2 mb-1.5">
       <span class="text-zinc-500">CPU STEAL</span>
       <span class="text-zinc-600 hidden sm:inline">time the hypervisor gave to other machines while this one had work to run</span>
       <div class="flex gap-0.5 ml-auto">
-        <button
-          v-for="(_, r) in RANGES"
-          :key="r"
-          @click="range = r"
-          :class="range === r ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-          class="px-2 py-0.5 rounded transition-colors"
-        >
+        <button v-for="(_, r) in RANGES" :key="r" @click="range = r" :class="{ 'tab-on': range === r }" class="tab">
           {{ r }}
         </button>
       </div>

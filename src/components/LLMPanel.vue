@@ -47,32 +47,32 @@ function latencyColor(ms: number): string {
     </div>
 
     <div v-else class="overflow-x-auto">
-      <table class="w-full text-xs">
+      <table class="data">
         <thead>
-          <tr class="text-zinc-600 border-b border-zinc-800">
-            <th class="text-left px-2 py-1">NS</th>
-            <th class="text-left px-2 py-1">SERVICE</th>
-            <th class="text-right px-2 py-1">PORT</th>
-            <th class="text-left px-2 py-1">RUNTIME</th>
-            <th class="text-left px-2 py-1">MODELS</th>
-            <th class="text-right px-2 py-1">LATENCY</th>
-            <th class="text-left px-2 py-1">IMAGE</th>
+          <tr>
+            <th>NS</th>
+            <th>SERVICE</th>
+            <th class="text-right">PORT</th>
+            <th>RUNTIME</th>
+            <th>MODELS</th>
+            <th class="text-right">LATENCY</th>
+            <th>IMAGE</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in filtered" :key="`${e.namespace}/${e.service}:${e.port}`" class="row-hover border-b border-zinc-800/30">
-            <td class="px-2 py-0.5 text-zinc-500">{{ e.namespace }}</td>
-            <td class="px-2 py-0.5 text-zinc-300">{{ e.service }}</td>
-            <td class="px-2 py-0.5 text-right text-zinc-400">{{ e.port }}</td>
-            <td class="px-2 py-0.5 font-medium" :class="runtimeColor(e.runtime)">{{ e.runtime }}</td>
-            <td class="px-2 py-0.5 text-zinc-400 max-w-md">
+          <tr v-for="e in filtered" :key="`${e.namespace}/${e.service}:${e.port}`" class="row-hover">
+            <td class="text-zinc-500">{{ e.namespace }}</td>
+            <td class="text-zinc-300">{{ e.service }}</td>
+            <td class="text-right text-zinc-400">{{ e.port }}</td>
+            <td class="font-medium" :class="runtimeColor(e.runtime)">{{ e.runtime }}</td>
+            <td class="text-zinc-400 max-w-md">
               <span v-for="(m, idx) in e.models.slice(0, 3)" :key="m" class="inline-block bg-zinc-800/60 px-1.5 py-0.5 rounded mr-1 text-zinc-300">
                 {{ m }}<template v-if="idx === 2 && e.models.length > 3"></template>
               </span>
               <span v-if="e.models.length > 3" class="text-zinc-600">+{{ e.models.length - 3 }}</span>
             </td>
-            <td class="px-2 py-0.5 text-right font-mono" :class="latencyColor(e.latencyMs)">{{ e.latencyMs }}ms</td>
-            <td class="px-2 py-0.5 text-zinc-600 max-w-64 truncate" :title="e.servedBy">
+            <td class="text-right font-mono" :class="latencyColor(e.latencyMs)">{{ e.latencyMs }}ms</td>
+            <td class="text-zinc-600 max-w-64 truncate" :title="e.servedBy">
               {{ e.servedBy || "-" }}
             </td>
           </tr>

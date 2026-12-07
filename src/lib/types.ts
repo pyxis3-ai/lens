@@ -9,6 +9,15 @@ export interface StealHistory {
   points: { ts: number; percent: number; longestMs: number }[];
 }
 
+export interface DiskReport {
+  available: boolean;
+  scanning: boolean;
+  scannedAt: number;
+  volumes: { namespace: string; claim: string; path: string; capacity: number; bytes: number | null }[];
+  images: { digest: string; names: string[]; refs: string[]; bytes: number; used: boolean }[];
+  error?: string;
+}
+
 export interface SystemMetrics {
   cpu: { percent: number; cores: number; perCore: number[]; load1: number; load5: number; load15: number; steal: Steal | null };
   memory: { total: number; used: number; available: number; percent: number; buffers: number; cached: number };

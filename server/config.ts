@@ -34,4 +34,7 @@ export const config = {
   cleanupInterval: 3600_000,
   retentionDays: 30,
   apiSecret: process.env.API_SECRET || "",
+  hostAccess: process.env.HOST_ACCESS === "true",
+  hostCtr: (process.env.HOST_CTR || "ctr -n k8s.io").split(" "),
+  diskScanInterval: 6 * 3600_000,
 };

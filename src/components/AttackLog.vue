@@ -31,28 +31,28 @@ const expandedRow = ref(-1);
     </div>
 
     <div v-if="attacks.length" class="overflow-x-auto">
-      <table class="w-full text-xs">
+      <table class="data">
         <thead>
-          <tr class="text-zinc-600 border-b border-zinc-800">
-            <th class="text-left px-2 py-1">AGE</th>
-            <th class="text-left px-2 py-1">IP</th>
-            <th class="text-left px-2 py-1">ST</th>
-            <th class="text-left px-2 py-1">METHOD</th>
-            <th class="text-left px-2 py-1">HOST</th>
-            <th class="text-left px-2 py-1">URI</th>
-            <th class="text-left px-2 py-1">UA</th>
+          <tr>
+            <th>AGE</th>
+            <th>IP</th>
+            <th>ST</th>
+            <th>METHOD</th>
+            <th>HOST</th>
+            <th>URI</th>
+            <th>UA</th>
           </tr>
         </thead>
         <tbody>
           <template v-for="(a, i) in attacks" :key="i">
-            <tr class="border-b border-zinc-800/30 cursor-pointer" :class="expandedRow === i ? 'bg-zinc-800/30' : 'row-hover'" @click="expandedRow = expandedRow === i ? -1 : i">
-              <td class="px-2 py-0.5 text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
-              <td class="px-2 py-0.5 text-zinc-400">{{ a.ip }}</td>
-              <td class="px-2 py-0.5" :class="httpStatusColor(a.status)">{{ a.status }}</td>
-              <td class="px-2 py-0.5 text-zinc-500">{{ a.method }}</td>
-              <td class="px-2 py-0.5 text-zinc-500 max-w-28 truncate">{{ a.host }}</td>
-              <td class="px-2 py-0.5 text-zinc-400 max-w-44 truncate">{{ a.uri }}</td>
-              <td class="px-2 py-0.5 text-zinc-600 max-w-40 truncate">{{ a.ua || "-" }}</td>
+            <tr class="cursor-pointer" :class="expandedRow === i ? 'bg-zinc-800/30' : 'row-hover'" @click="expandedRow = expandedRow === i ? -1 : i">
+              <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
+              <td class="text-zinc-400">{{ a.ip }}</td>
+              <td :class="httpStatusColor(a.status)">{{ a.status }}</td>
+              <td class="text-zinc-500">{{ a.method }}</td>
+              <td class="text-zinc-500 max-w-28 truncate">{{ a.host }}</td>
+              <td class="text-zinc-400 max-w-44 truncate">{{ a.uri }}</td>
+              <td class="text-zinc-600 max-w-40 truncate">{{ a.ua || "-" }}</td>
             </tr>
             <tr v-if="expandedRow === i" class="bg-zinc-900/30">
               <td colspan="7" class="px-4 py-1.5 text-xs space-y-0.5">

@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, StealHistory } from "./types";
+import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, StealHistory, DiskReport } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
 export const pods = ref<Pod[]>([]);
@@ -35,7 +35,8 @@ export const sshAttacks = ref<{
 } | null>(null);
 export const namespaceFilter = ref<string>("");
 export const searchFilter = ref("");
-export const panelTab = ref<"alerts" | "health" | "node" | "security" | "events" | "steal" | null>(null);
+export const panelTab = ref<"alerts" | "health" | "node" | "security" | "events" | "terminal" | "disk" | "steal" | null>(null);
+export const diskReport = ref<DiskReport | null>(null);
 export function shown<T extends { namespace: string; name: string }>(items: T[]): T[] {
   const q = searchFilter.value.trim().toLowerCase();
   return items.filter((i) => (!namespaceFilter.value || i.namespace === namespaceFilter.value) && (!q || i.name.includes(q) || i.namespace.includes(q)));
@@ -92,6 +93,7 @@ async function load(target: Ref<any>, url: string) {
 
 export const loadSSH = () => load(sshAttacks, "/api/security/ssh");
 export const loadThresholds = () => load(alertThresholds, "/api/alerts/thresholds");
+export const loadDisk = () => load(diskReport, "/api/disk");
 export const loadSteal = (hours: number) => load(stealHistory, `/api/steal?hours=${hours}`);
 
 export async function loadAttacks() {

@@ -2,7 +2,7 @@
 import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X } from "@lucide/vue";
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
-import { timeAgo, formatBytes, podSymbol, podColor } from "../lib/formatters";
+import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
 import { postJson } from "../lib/ws";
 import LogViewer from "./LogViewer.vue";
 import ExecTerminal from "./ExecTerminal.vue";
@@ -39,11 +39,6 @@ async function restartDeploy(pod: Pod) {
   await postJson("/api/deployment/restart", { namespace: pod.namespace, name: deployName });
 }
 
-function cpuNum(cpu: string | null): number {
-  if (!cpu) return 0;
-  return cpu.endsWith("m") ? parseFloat(cpu) : parseFloat(cpu) * 1000;
-}
-
 function podKey(pod: Pod) {
   return `${pod.namespace}/${pod.name}`;
 }
@@ -72,8 +67,8 @@ function containerNames(key: string): string[] {
 
 function pctOfReq(pod: Pod, type: "cpu" | "mem"): string {
   if (type === "cpu") {
-    const used = cpuNum(pod.cpu);
-    const req = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0);
+    const used = cpuMillis(pod.cpu);
+    const req = pod.containers.reduce((s, c) => s + cpuMillis(c.requests.cpu), 0);
     return req > 0 ? `${Math.round((used / req) * 100)}` : "-";
   }
   const used = pod.memory || 0;
@@ -91,7 +86,7 @@ function pctColor(val: string): string {
 
 function cpuDisplay(pod: Pod): string {
   if (pod.cpu !== null) return pod.cpu;
-  const totalReq = pod.containers.reduce((s, c) => s + cpuNum(c.requests.cpu), 0);
+  const totalReq = pod.containers.reduce((s, c) => s + cpuMillis(c.requests.cpu), 0);
   return totalReq > 0 ? `~${totalReq.toFixed(0)}m` : "-";
 }
 
@@ -107,7 +102,7 @@ const sorted = computed(() => {
     if (a.status !== "Running" && b.status === "Running") return -1;
     if (a.status === "Running" && b.status !== "Running") return 1;
     let cmp = 0;
-    if (sortField.value === "cpu") cmp = cpuNum(a.cpu) - cpuNum(b.cpu);
+    if (sortField.value === "cpu") cmp = cpuMillis(a.cpu) - cpuMillis(b.cpu);
     else if (sortField.value === "memory") cmp = (a.memory || 0) - (b.memory || 0);
     else if (sortField.value === "restarts") cmp = a.restarts - b.restarts;
     else if (sortField.value === "name") cmp = a.name.localeCompare(b.name);
@@ -160,22 +155,22 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
     <div v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500 mb-1"><TriangleAlert :size="12" /> no metrics</div>
 
     <div class="overflow-x-auto">
-      <table class="w-full text-xs">
+      <table class="data">
         <thead>
-          <tr class="text-zinc-600 border-b border-zinc-800 select-none">
-            <th class="text-left px-2 py-1 w-4"></th>
-            <th class="text-left px-2 py-1 cursor-pointer hover:text-zinc-400" @click="toggleSort('namespace')">NS</th>
-            <th class="text-left px-2 py-1 cursor-pointer hover:text-zinc-400" @click="toggleSort('name')">NAME</th>
-            <th class="text-center px-2 py-1">RDY</th>
-            <th class="text-left px-2 py-1">STATUS</th>
-            <th class="text-right px-2 py-1 cursor-pointer hover:text-zinc-400" title="Restarts" @click="toggleSort('restarts')"><RotateCw :size="11" /></th>
-            <th class="text-right px-2 py-1 cursor-pointer hover:text-zinc-400" @click="toggleSort('cpu')">CPU</th>
-            <th class="text-right px-2 py-1">%R</th>
-            <th class="text-right px-2 py-1 cursor-pointer hover:text-zinc-400" @click="toggleSort('memory')">MEM</th>
-            <th class="text-right px-2 py-1">%R</th>
-            <th class="text-left px-2 py-1">IP</th>
-            <th class="text-right px-2 py-1">AGE</th>
-            <th class="text-right px-2 py-1">ACT</th>
+          <tr class="select-none">
+            <th class="w-4"></th>
+            <th class="cursor-pointer hover:text-zinc-400" @click="toggleSort('namespace')">NS</th>
+            <th class="cursor-pointer hover:text-zinc-400" @click="toggleSort('name')">NAME</th>
+            <th class="text-center">RDY</th>
+            <th>STATUS</th>
+            <th class="text-right cursor-pointer hover:text-zinc-400" title="Restarts" @click="toggleSort('restarts')"><RotateCw :size="11" /></th>
+            <th class="text-right cursor-pointer hover:text-zinc-400" @click="toggleSort('cpu')">CPU</th>
+            <th class="text-right">%R</th>
+            <th class="text-right cursor-pointer hover:text-zinc-400" @click="toggleSort('memory')">MEM</th>
+            <th class="text-right">%R</th>
+            <th>IP</th>
+            <th class="text-right">AGE</th>
+            <th class="text-right">ACT</th>
           </tr>
         </thead>
         <tbody>
@@ -183,31 +178,31 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <tr
               @click="selectRow(pod)"
               data-pod-row
-              class="border-b border-zinc-800/30 cursor-pointer transition-colors"
+              class="cursor-pointer transition-colors"
               :class="[
                 selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
                 focused === idx && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
                 selectedPod !== podKey(pod) && focused !== idx ? 'row-hover' : '',
               ]"
             >
-              <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
-              <td class="px-2 py-0.5 text-zinc-500 truncate">{{ pod.namespace }}</td>
-              <td class="px-2 py-0.5 text-zinc-300 truncate">
+              <td :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
+              <td class="text-zinc-500 truncate">{{ pod.namespace }}</td>
+              <td class="text-zinc-300 truncate">
                 {{ pod.name }}
                 <button v-if="pod.containers.length > 1" @click.stop="expandedPod = expandedPod === podKey(pod) ? null : podKey(pod)" class="ml-1 text-zinc-600 hover:text-zinc-400">
                   {{ expandedPod === podKey(pod) ? "▾" : "▸" }}{{ pod.containers.length }}
                 </button>
               </td>
-              <td class="px-2 py-0.5 text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
-              <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
-              <td class="px-2 py-0.5 text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'">{{ pod.restarts }}</td>
-              <td class="px-2 py-0.5 text-right" :class="[cpuNum(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
-              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>
-              <td class="px-2 py-0.5 text-right" :class="[(pod.memory || 0) > 1073741824 ? 'text-amber-400' : 'text-zinc-500', pod.memory === null ? 'italic' : '']">{{ memDisplay(pod) }}</td>
-              <td class="px-2 py-0.5 text-right" :class="pctColor(pctOfReq(pod, 'mem'))">{{ pctOfReq(pod, "mem") }}</td>
-              <td class="px-2 py-0.5 text-zinc-600">{{ pod.ip }}</td>
-              <td class="px-2 py-0.5 text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
-              <td class="px-2 py-0.5 text-right">
+              <td class="text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
+              <td :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
+              <td class="text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'">{{ pod.restarts }}</td>
+              <td class="text-right" :class="[cpuMillis(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
+              <td class="text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>
+              <td class="text-right" :class="[(pod.memory || 0) > 1073741824 ? 'text-amber-400' : 'text-zinc-500', pod.memory === null ? 'italic' : '']">{{ memDisplay(pod) }}</td>
+              <td class="text-right" :class="pctColor(pctOfReq(pod, 'mem'))">{{ pctOfReq(pod, "mem") }}</td>
+              <td class="text-zinc-600">{{ pod.ip }}</td>
+              <td class="text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
+              <td class="text-right">
                 <button @click.stop="deletePod(pod)" class="text-zinc-600 hover:text-red-400 mr-1" title="Delete"><Trash2 :size="12" /></button>
                 <button @click.stop="restartDeploy(pod)" class="text-zinc-600 hover:text-amber-400" title="Restart"><RotateCw :size="12" /></button>
               </td>
@@ -230,31 +225,16 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             </tr>
             <tr v-if="selectedPod === podKey(pod)" data-pod-drill class="bg-emerald-900/10">
               <td :colspan="colCount" class="p-0">
-                <div class="px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50 flex items-center gap-2">
+                <div class="drill-head">
                   <div class="flex gap-0.5">
-                    <button
-                      @click.stop="drillMode = 'logs'"
-                      :class="drillMode === 'logs' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-                      class="px-1.5 py-0.5 rounded text-xs"
-                      title="Logs"
-                    >
+                    <button @click.stop="drillMode = 'logs'" :class="{ 'tab-on': drillMode === 'logs' }" class="tab" title="Logs">
                       <ScrollText :size="13" />
                     </button>
-                    <button
-                      @click.stop="drillMode = 'exec'"
-                      :class="drillMode === 'exec' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-                      class="px-1.5 py-0.5 rounded text-xs"
-                      title="Shell"
-                    >
+                    <button @click.stop="drillMode = 'exec'" :class="{ 'tab-on': drillMode === 'exec' }" class="tab" title="Shell">
                       <Terminal :size="13" />
                     </button>
                   </div>
-                  <select
-                    v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1"
-                    v-model="execContainer"
-                    @click.stop
-                    class="bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1 py-0"
-                  >
+                  <select v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1" v-model="execContainer" @click.stop class="field">
                     <option v-for="c in containerNames(selectedPod)" :key="c" :value="c">{{ c }}</option>
                   </select>
                   <span class="text-zinc-600 ml-auto text-xs">e:toggle esc</span>
@@ -262,7 +242,10 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                 </div>
                 <div class="overflow-auto max-h-96">
                   <LogViewer v-if="drillMode === 'logs'" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" />
-                  <ExecTerminal v-else-if="drillMode === 'exec' && execContainer" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" :container="execContainer" />
+                  <ExecTerminal
+                    v-else-if="drillMode === 'exec' && execContainer"
+                    :path="`/ws/exec?namespace=${encodeURIComponent(selectedNs(selectedPod))}&pod=${encodeURIComponent(selectedName(selectedPod))}&container=${encodeURIComponent(execContainer)}`"
+                  />
                 </div>
               </td>
             </tr>

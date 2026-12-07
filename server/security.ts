@@ -2,6 +2,34 @@ import { readFile } from "fs/promises";
 import { k8s } from "./k8s";
 import { config } from "./config";
 import { bump, topN } from "./util";
+import { host } from "./host";
+import type { SecuritySummary } from "../src/lib/types";
+
+export function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fail2ban"] {
+  const jails: Record<string, { banned: Set<string>; totalBanned: number; probes: number; probeIPs: Set<string> }> = {};
+  const jail = (name: string) => (jails[name] ??= { banned: new Set(), totalBanned: 0, probes: 0, probeIPs: new Set() });
+  for (const line of log.split("\n")) {
+    const m = line.match(/\[(\S+)\]\s+(Restore Ban|Ban|Unban|Found)\s+(\S+)/);
+    if (!m) continue;
+    const [, name, action, ip] = m;
+    const j = jail(name);
+    if (action === "Found") {
+      j.probes++;
+      j.probeIPs.add(ip);
+    } else if (action === "Unban") j.banned.delete(ip);
+    else {
+      j.banned.add(ip);
+      if (action === "Ban") j.totalBanned++;
+    }
+  }
+  if (bannedNow.trim()) for (const [name, ips] of Object.entries<string[]>(Object.assign({}, ...JSON.parse(bannedNow.replace(/'/g, '"'))))) jail(name).banned = new Set(ips);
+  return Object.fromEntries(
+    Object.entries(jails).map(([name, j]) => [
+      name,
+      { banned: j.banned.size, totalBanned: j.totalBanned, bannedIPs: [...j.banned], probes: j.probes, uniqueProbeIPs: j.probeIPs.size, probeIPs: [...j.probeIPs].slice(0, 50) },
+    ]),
+  );
+}
 
 export const security = {
   async summary() {
@@ -12,48 +40,13 @@ export const security = {
   },
 
   async fail2ban() {
-    let lines: string[] = [];
+    let log = "";
     try {
-      const content = await readFile(config.f2bLog, "utf-8");
-      lines = content.split("\n").filter(Boolean).slice(-2000);
+      log = await readFile(config.f2bLog, "utf-8");
     } catch (e) {
       console.error("[security] Failed to read fail2ban log:", (e as Error).message);
-      return {};
     }
-
-    const jails: Record<string, { banned: Set<string>; totalBanned: number; probes: number; probeIPs: Set<string> }> = {};
-    for (const line of lines) {
-      let m = line.match(/\[(\S+)\]\s+(Ban|Unban)\s+(\S+)/);
-      if (m) {
-        const [, jail, action, ip] = m;
-        if (!jails[jail]) jails[jail] = { banned: new Set(), totalBanned: 0, probes: 0, probeIPs: new Set() };
-        if (action === "Ban") {
-          jails[jail].banned.add(ip);
-          jails[jail].totalBanned++;
-        } else jails[jail].banned.delete(ip);
-        continue;
-      }
-      m = line.match(/\[(\S+)\]\s+Found\s+(\S+)/);
-      if (m) {
-        const [, jail, ip] = m;
-        if (!jails[jail]) jails[jail] = { banned: new Set(), totalBanned: 0, probes: 0, probeIPs: new Set() };
-        jails[jail].probes++;
-        jails[jail].probeIPs.add(ip);
-      }
-    }
-
-    const result: Record<string, any> = {};
-    for (const [name, data] of Object.entries(jails)) {
-      result[name] = {
-        banned: data.banned.size,
-        totalBanned: data.totalBanned,
-        bannedIPs: [...data.banned],
-        probes: data.probes,
-        uniqueProbeIPs: data.probeIPs.size,
-        probeIPs: [...data.probeIPs].slice(0, 50),
-      };
-    }
-    return result;
+    return parseFail2ban(log, config.hostAccess ? await host(["fail2ban-client", "banned"]) : "");
   },
 
   async sshAttacks() {

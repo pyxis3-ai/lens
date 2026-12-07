@@ -6,6 +6,11 @@ export function formatBytes(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }
 
+export function cpuMillis(cpu: string | null): number {
+  if (!cpu) return 0;
+  return cpu.endsWith("m") ? parseFloat(cpu) : parseFloat(cpu) * 1000;
+}
+
 export function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
@@ -55,6 +60,7 @@ export function httpStatusColor(status: number): string {
 }
 
 export function httpStatusCategoryColor(status: string): string {
+  if (status.startsWith("1")) return "text-zinc-400";
   if (status.startsWith("2")) return "text-emerald-400";
   if (status.startsWith("3")) return "text-blue-400";
   if (status.startsWith("4")) return "text-amber-400";

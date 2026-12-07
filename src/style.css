@@ -31,3 +31,48 @@ svg.lucide {
   display: inline-block;
   vertical-align: -0.15em;
 }
+
+@layer components {
+  .card {
+    @apply bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2;
+  }
+  .tab {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded text-zinc-500 transition-colors hover:bg-zinc-800;
+  }
+  .tab-on {
+    @apply bg-zinc-700 text-zinc-200 hover:bg-zinc-700;
+  }
+  .metric {
+    @apply flex items-center gap-1 rounded px-1 -mx-1 hover:bg-zinc-800;
+  }
+  .icon-btn {
+    @apply text-zinc-600 hover:text-zinc-400;
+  }
+  .field {
+    @apply bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1.5 py-0.5 outline-none focus:border-emerald-600;
+  }
+  .drill-head {
+    @apply flex items-center gap-2 px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50;
+  }
+  .kv {
+    @apply flex justify-between gap-2 text-zinc-500;
+  }
+  .kv > :last-child {
+    @apply text-zinc-300 shrink-0;
+  }
+  table.data {
+    @apply w-full text-xs;
+  }
+  table.data th {
+    @apply px-2 py-1 text-left text-zinc-600;
+  }
+  table.data thead tr {
+    @apply border-b border-zinc-800;
+  }
+  table.data td {
+    @apply px-2 py-0.5;
+  }
+  table.data tbody tr {
+    @apply border-b border-zinc-800/30;
+  }
+}

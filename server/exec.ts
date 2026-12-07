@@ -9,7 +9,7 @@ const CH_STDIN = 0,
   CH_RESIZE = 3;
 
 export async function startExec(clientWs: any) {
-  const { namespace, pod, container } = clientWs.data;
+  const { namespace, pod, container, command, label } = clientWs.data;
   const token = await k8sGetToken();
   if (!token) {
     clientWs.send("\r\n[exec] No service account token available\r\n");
@@ -17,8 +17,8 @@ export async function startExec(clientWs: any) {
     return;
   }
 
-  const cmd = encodeURIComponent("/bin/sh");
-  const params = `container=${encodeURIComponent(container)}&command=${cmd}&stdin=1&stdout=1&stderr=1&tty=1`;
+  const params =
+    [...(container ? [["container", container]] : []), ...command.map((c: string) => ["command", c])].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&") + "&stdin=1&stdout=1&stderr=1&tty=1";
   const url = `${config.k8sWs}/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(pod)}/exec?${params}`;
 
   try {
@@ -35,7 +35,7 @@ export async function startExec(clientWs: any) {
       }
       sessions.set(clientWs, k8sWs);
       try {
-        clientWs.send("\x1b[32m[exec]\x1b[0m Connected to " + namespace + "/" + pod + ":" + container + "\r\n");
+        clientWs.send(`\x1b[32m[exec]\x1b[0m Connected to ${label}\r\n`);
       } catch {}
     };
 

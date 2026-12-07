@@ -12,12 +12,12 @@ const view = ref<(typeof VIEWS)[number]>("fail2ban");
 </script>
 
 <template>
-  <div class="p-2">
+  <div>
     <div class="flex items-center gap-1 mb-2">
-      <button v-for="t in VIEWS" :key="t" @click="view = t" :class="view === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'" class="px-2 py-0.5 text-xs rounded transition-colors">
+      <button v-for="t in VIEWS" :key="t" @click="view = t" :class="{ 'tab-on': view === t }" class="tab">
         {{ t }}
       </button>
-      <button @click="(loadAttacks(), loadSSH())" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
+      <button @click="(loadAttacks(), loadSSH())" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
     <SecurityPanel v-if="view === 'fail2ban'" :data="security" />
     <NginxPanel v-else-if="view === 'traffic'" :data="nginxStats" />

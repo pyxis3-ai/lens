@@ -172,17 +172,11 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
 <template>
   <div>
     <div class="flex items-center gap-1 mb-2 flex-wrap">
-      <button
-        v-for="t in RESOURCE_TYPES"
-        :key="t"
-        @click="active = t"
-        :class="active === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-        class="px-1.5 py-0.5 text-xs rounded transition-colors"
-      >
+      <button v-for="t in RESOURCE_TYPES" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
         {{ t }}<span class="text-zinc-600 ml-0.5">{{ count(t) }}</span
         ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
       </button>
-      <select v-model="namespaceFilter" class="bg-zinc-800 border border-zinc-700 text-zinc-400 text-xs rounded px-1.5 py-0.5 ml-auto max-w-28" title="Namespace">
+      <select v-model="namespaceFilter" class="field ml-auto max-w-28" title="Namespace">
         <option value="">all ns</option>
         <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
       </select>
@@ -192,13 +186,13 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
         type="search"
         placeholder="Search name or namespace"
         title="Filters every list (⌘K or /)"
-        class="bg-zinc-800 border border-zinc-700 text-zinc-300 placeholder-zinc-600 text-xs rounded px-1.5 py-0.5 w-28 sm:w-56 outline-none focus:border-emerald-600"
+        class="field placeholder-zinc-600 w-28 sm:w-56"
         @keydown.escape="searchEl?.blur()"
       />
       <span class="text-zinc-600" title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs and shell · x containers · r refresh · ` bottom panel"
         ><Keyboard :size="14"
       /></span>
-      <button @click="loadResources" class="text-xs text-zinc-600 hover:text-zinc-400" title="Refresh"><RefreshCw :size="13" /></button>
+      <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
     <LLMPanel v-if="active === 'llm'" />

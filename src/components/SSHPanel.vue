@@ -10,7 +10,7 @@ onMounted(loadSSH);
 <template>
   <div v-if="!sshAttacks" class="text-zinc-600 text-xs animate-pulse">loading...</div>
   <div v-else class="space-y-2">
-    <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+    <div class="card">
       <div class="flex items-center gap-4 text-xs mb-1.5">
         <span class="text-zinc-500">SSH</span>
         <span class="text-red-400">invalid-user:{{ sshAttacks.invalidUsers }}</span>
@@ -40,21 +40,21 @@ onMounted(loadSSH);
     </div>
 
     <div v-if="sshAttacks.recent?.length" class="overflow-x-auto">
-      <table class="w-full text-xs">
+      <table class="data">
         <thead>
-          <tr class="text-zinc-600 border-b border-zinc-800">
-            <th class="text-left px-2 py-1">AGE</th>
-            <th class="text-left px-2 py-1">IP</th>
-            <th class="text-left px-2 py-1">USER</th>
-            <th class="text-left px-2 py-1">TYPE</th>
+          <tr>
+            <th>AGE</th>
+            <th>IP</th>
+            <th>USER</th>
+            <th>TYPE</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover border-b border-zinc-800/30">
-            <td class="px-2 py-0.5 text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
-            <td class="px-2 py-0.5 text-zinc-400">{{ a.ip }}</td>
-            <td class="px-2 py-0.5" :class="a.user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ a.user }}</td>
-            <td class="px-2 py-0.5 text-zinc-500">{{ a.type }}</td>
+          <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover">
+            <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
+            <td class="text-zinc-400">{{ a.ip }}</td>
+            <td :class="a.user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ a.user }}</td>
+            <td class="text-zinc-500">{{ a.type }}</td>
           </tr>
         </tbody>
       </table>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { connect, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, panelTab } from "./lib/ws";
+import { connect, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, loadDisk, panelTab } from "./lib/ws";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import BottomPanel from "./components/BottomPanel.vue";
 
@@ -37,6 +37,7 @@ let refreshInterval: ReturnType<typeof setInterval> | null = null;
 onMounted(() => {
   connect();
   loadThresholds();
+  loadDisk();
   refresh();
   document.addEventListener("keydown", onKeydown);
   refreshInterval = setInterval(refresh, 30000);

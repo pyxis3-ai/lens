@@ -41,22 +41,22 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
 
 <template>
   <div class="overflow-x-auto">
-    <table class="w-full text-xs">
+    <table class="data">
       <thead>
-        <tr class="text-zinc-600 border-b border-zinc-800">
-          <th v-for="c in cols" :key="c.h" class="px-2 py-1" :class="c.r ? 'text-right' : 'text-left'">{{ c.h }}</th>
-          <th v-if="$slots.actions" class="text-right px-2 py-1">ACT</th>
+        <tr>
+          <th v-for="c in cols" :key="c.h" :class="c.r ? 'text-right' : 'text-left'">{{ c.h }}</th>
+          <th v-if="$slots.actions" class="text-right">ACT</th>
         </tr>
       </thead>
       <tbody>
         <template v-for="r in rows" :key="key(r)">
-          <tr class="border-b border-zinc-800/30" :class="[kind && 'cursor-pointer', dKey === key(r) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : 'row-hover']" @click="describe(r)">
-            <td v-for="c in cols" :key="c.h" class="px-2 py-0.5" :class="[c.r && 'text-right', cellCls(c, r)]">{{ c.val(r) }}</td>
-            <td v-if="$slots.actions" class="px-2 py-0.5 text-right" @click.stop><slot name="actions" :row="r" /></td>
+          <tr :class="[kind && 'cursor-pointer', dKey === key(r) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : 'row-hover']" @click="describe(r)">
+            <td v-for="c in cols" :key="c.h" :class="[c.r && 'text-right', cellCls(c, r)]">{{ c.val(r) }}</td>
+            <td v-if="$slots.actions" class="text-right" @click.stop><slot name="actions" :row="r" /></td>
           </tr>
           <tr v-if="dKey === key(r) && dData" class="bg-emerald-900/10">
             <td :colspan="cols.length + ($slots.actions ? 1 : 0)" class="p-0">
-              <div class="px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50 flex items-center justify-between">
+              <div class="drill-head justify-between">
                 <span class="text-emerald-400">describe</span>
                 <span class="text-zinc-600"
                   >esc <button @click.stop="close" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button

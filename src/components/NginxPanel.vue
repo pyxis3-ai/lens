@@ -14,7 +14,7 @@ const sortedHosts = computed(() => {
 
 <template>
   <div v-if="data" class="space-y-2">
-    <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+    <div class="card">
       <div class="flex items-center gap-4 text-xs mb-1.5">
         <span class="text-zinc-500">TRAFFIC</span>
         <span class="text-zinc-400">{{ data.requestsTotal }} reqs</span>
@@ -29,7 +29,7 @@ const sortedHosts = computed(() => {
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
-      <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+      <div class="card">
         <div class="text-xs text-zinc-500 mb-1">TOP IPs ({{ data.topIPs.length }})</div>
         <ExpandableList :items="data.topIPs" :limit="8">
           <template #default="{ item }">
@@ -41,7 +41,7 @@ const sortedHosts = computed(() => {
         </ExpandableList>
       </div>
 
-      <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+      <div class="card">
         <div class="text-xs text-zinc-500 mb-1">HOSTS ({{ sortedHosts.length }})</div>
         <ExpandableList :items="sortedHosts" :limit="8">
           <template #default="{ item: [host, count] }">
@@ -53,7 +53,7 @@ const sortedHosts = computed(() => {
         </ExpandableList>
       </div>
 
-      <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+      <div class="card">
         <div class="text-xs text-zinc-500 mb-1">TLS</div>
         <div v-for="(count, ver) in data.tlsVersions" :key="ver" class="text-xs flex justify-between">
           <span class="text-zinc-400">{{ ver }}</span>
@@ -61,7 +61,7 @@ const sortedHosts = computed(() => {
         </div>
       </div>
 
-      <div class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-2">
+      <div class="card">
         <div class="text-xs text-zinc-500 mb-1">PATHS ({{ data.topPaths.length }})</div>
         <ExpandableList :items="data.topPaths" :limit="8">
           <template #default="{ item }">
