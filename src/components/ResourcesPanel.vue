@@ -1,23 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, nextTick } from "vue";
-import {
-  pods,
-  deployments,
-  statefulsets,
-  pvcs,
-  ingresses,
-  k8sServices,
-  daemonsets,
-  replicasets,
-  cronjobs,
-  jobs,
-  configmaps,
-  secrets,
-  loadResources,
-  namespaceFilter,
-  llmEndpoints,
-  postJson,
-} from "../lib/ws";
+import { ref, computed } from "vue";
+import { pods, deployments, statefulsets, pvcs, ingresses, k8sServices, daemonsets, replicasets, cronjobs, jobs, configmaps, secrets, loadResources, shown, llmEndpoints, postJson } from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
 import type { ResourceCol } from "../lib/types";
 import PodsPanel from "./PodsPanel.vue";
@@ -26,8 +9,6 @@ import ResourceTable from "./ResourceTable.vue";
 
 type ResourceType = "llm" | "pods" | "deploy" | "sts" | "ds" | "rs" | "svc" | "cm" | "sec" | "pvc" | "ing" | "cj" | "job";
 const active = ref<ResourceType>("pods");
-
-defineProps<{ focusedPodIndex?: number }>();
 
 async function scale(ns: string, name: string) {
   const r = prompt(`Scale ${name} to how many replicas?`);
@@ -43,22 +24,19 @@ async function restart(ns: string, name: string) {
   await postJson("/api/deployment/restart", { namespace: ns, name });
 }
 
-function nsFilter<T extends { namespace: string }>(items: T[]): T[] {
-  return namespaceFilter.value ? items.filter((i) => i.namespace === namespaceFilter.value) : items;
-}
-
 const filtered = computed(() => ({
-  deploy: nsFilter(deployments.value),
-  sts: nsFilter(statefulsets.value),
-  ds: nsFilter(daemonsets.value),
-  rs: nsFilter(replicasets.value),
-  svc: nsFilter(k8sServices.value),
-  cm: nsFilter(configmaps.value),
-  sec: nsFilter(secrets.value),
-  pvc: nsFilter(pvcs.value),
-  ing: nsFilter(ingresses.value),
-  cj: nsFilter(cronjobs.value),
-  job: nsFilter(jobs.value),
+  pods: shown(pods.value),
+  deploy: shown(deployments.value),
+  sts: shown(statefulsets.value),
+  ds: shown(daemonsets.value),
+  rs: shown(replicasets.value),
+  svc: shown(k8sServices.value),
+  cm: shown(configmaps.value),
+  sec: shown(secrets.value),
+  pvc: shown(pvcs.value),
+  ing: shown(ingresses.value),
+  cj: shown(cronjobs.value),
+  job: shown(jobs.value),
 }));
 
 const ns: ResourceCol = { h: "NS", cls: "text-zinc-500", val: (r) => r.namespace };
@@ -164,24 +142,9 @@ function cycleTab(dir: number) {
 }
 const RESOURCE_TYPES: ResourceType[] = ["llm", "pods", "deploy", "sts", "ds", "rs", "svc", "cm", "sec", "pvc", "ing", "cj", "job"];
 
-function isPodsActive() {
-  return active.value === "pods";
-}
+defineExpose({ cycleTab });
 
-const podsRef = ref<any>(null);
-function selectPodByKey(key: string) {
-  podsRef.value?.selectByKey?.(key);
-}
-
-async function focusPodFilter() {
-  active.value = "pods";
-  await nextTick();
-  podsRef.value?.focusFilter();
-}
-
-defineExpose({ cycleTab, isPodsActive, selectPodByKey, focusPodFilter });
-
-const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : t === "pods" ? pods.value.length : (filtered.value as any)[t].length);
+const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (filtered.value as any)[t].length);
 </script>
 
 <template>
@@ -201,7 +164,7 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : t 
 
     <LLMPanel v-if="active === 'llm'" />
 
-    <PodsPanel v-else-if="active === 'pods'" ref="podsRef" :pods="pods" :focusedIndex="focusedPodIndex" />
+    <PodsPanel v-else-if="active === 'pods'" :pods="filtered.pods" />
 
     <ResourceTable v-else-if="active === 'deploy'" :rows="filtered.deploy" :cols="cols.deploy" :kind="kinds.deploy">
       <template #actions="{ row }">

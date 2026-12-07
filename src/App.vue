@@ -1,6 +1,22 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, computed, watch, nextTick } from "vue";
-import { connect, system, pods, security, services, nginxStats, activeAlerts, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter } from "./lib/ws";
+import { onMounted, onUnmounted, ref, computed, watch } from "vue";
+import {
+  connect,
+  system,
+  pods,
+  security,
+  services,
+  nginxStats,
+  activeAlerts,
+  connected,
+  loadAttacks,
+  loadEvents,
+  loadResources,
+  loadThresholds,
+  loadLLM,
+  namespaceFilter,
+  searchFilter,
+} from "./lib/ws";
 import SystemPanel from "./components/SystemPanel.vue";
 import SecurityPanel from "./components/SecurityPanel.vue";
 import EventsPanel from "./components/EventsPanel.vue";
@@ -16,7 +32,7 @@ type Section = "resources" | "security" | "events";
 const SECTIONS: Section[] = ["resources", "security", "events"];
 
 const selectedSection = ref<Section>("resources");
-const focusedPodIndex = ref(-1);
+const searchEl = ref<HTMLInputElement | null>(null);
 
 type SecurityView = "fail2ban" | "traffic" | "attacks" | "ssh";
 const SECURITY_VIEWS: SecurityView[] = ["fail2ban", "traffic", "attacks", "ssh"];
@@ -31,16 +47,15 @@ const runningCount = computed(() => pods.value.filter((p) => p.status === "Runni
 const issueCount = computed(() => pods.value.filter((p) => p.status !== "Running" || !p.ready || p.restarts > 0).length);
 const totalBanned = computed(() => security.value?.totalBanned || 0);
 
-async function findPod() {
+function search() {
   selectedSection.value = "resources";
-  await nextTick();
-  resourcesRef.value?.focusPodFilter();
+  searchEl.value?.focus();
 }
 
 function onKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === "k") {
     e.preventDefault();
-    findPod();
+    search();
     return;
   }
 
@@ -50,34 +65,14 @@ function onKeydown(e: KeyboardEvent) {
 
   if (e.key === "/") {
     e.preventDefault();
-    findPod();
+    search();
     return;
   }
 
   const tabNum = parseInt(e.key);
   if (tabNum >= 1 && tabNum <= 3) {
     selectedSection.value = SECTIONS[tabNum - 1];
-    focusedPodIndex.value = -1;
     return;
-  }
-
-  if (selectedSection.value === "resources" && resourcesRef.value?.isPodsActive?.()) {
-    if (e.key === "j" || e.key === "ArrowDown") {
-      e.preventDefault();
-      if (focusedPodIndex.value < 0) focusedPodIndex.value = 0;
-      else focusedPodIndex.value = Math.min(focusedPodIndex.value + 1, pods.value.length - 1);
-      return;
-    }
-    if (e.key === "k" || e.key === "ArrowUp") {
-      e.preventDefault();
-      focusedPodIndex.value = Math.max(focusedPodIndex.value - 1, 0);
-      return;
-    }
-    if (e.key === "Enter" && focusedPodIndex.value >= 0) {
-      const pod = pods.value[focusedPodIndex.value];
-      if (pod) resourcesRef.value?.selectPodByKey?.(`${pod.namespace}/${pod.name}`);
-      return;
-    }
   }
 
   if (e.key === "[" || e.key === "]") {
@@ -161,13 +156,23 @@ onUnmounted(() => {
           <option value="">all ns</option>
           <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
         </select>
+        <input
+          ref="searchEl"
+          v-model="searchFilter"
+          type="search"
+          placeholder="Search name or namespace"
+          title="Filters every resource list (⌘K or /)"
+          class="bg-zinc-800 border border-zinc-700 text-zinc-300 placeholder-zinc-600 text-xs rounded px-1.5 py-0.5 ml-1 w-28 sm:w-56 outline-none focus:border-emerald-600"
+          @input="selectedSection = 'resources'"
+          @keydown.escape="searchEl?.blur()"
+        />
         <div class="flex items-center gap-2 ml-auto">
-          <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav /:find</span>
+          <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav /:search</span>
           <span :class="connected ? 'text-emerald-400' : 'text-red-400'" class="text-xs" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
         </div>
       </div>
 
-      <ResourcesPanel v-if="selectedSection === 'resources'" ref="resourcesRef" :focusedPodIndex="focusedPodIndex" />
+      <ResourcesPanel v-if="selectedSection === 'resources'" ref="resourcesRef" />
 
       <template v-else-if="selectedSection === 'security'">
         <div class="flex items-center gap-1 mb-2">

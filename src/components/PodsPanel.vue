@@ -2,13 +2,12 @@
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor } from "../lib/formatters";
-import { namespaceFilter, postJson } from "../lib/ws";
+import { postJson } from "../lib/ws";
 import LogViewer from "./LogViewer.vue";
 import ExecTerminal from "./ExecTerminal.vue";
 
-const props = defineProps<{ pods: Pod[]; focusedIndex?: number }>();
-const filter = ref("");
-const filterEl = ref<HTMLInputElement | null>(null);
+const props = defineProps<{ pods: Pod[] }>();
+const focused = ref(-1);
 const expandedPod = ref<string | null>(null);
 const selectedPod = ref<string | null>(null);
 const logPanelEl = ref<HTMLElement | null>(null);
@@ -48,13 +47,6 @@ function cpuNum(cpu: string | null): number {
 function podKey(pod: Pod) {
   return `${pod.namespace}/${pod.name}`;
 }
-
-function selectByKey(key: string) {
-  const pod = props.pods.find((p) => podKey(p) === key);
-  if (pod) selectRow(pod);
-}
-
-defineExpose({ selectByKey, focusFilter: () => filterEl.value?.focus() });
 
 function selectRow(pod: Pod) {
   const key = podKey(pod);
@@ -110,12 +102,7 @@ function memDisplay(pod: Pod): string {
 }
 
 const sorted = computed(() => {
-  let list = [...props.pods];
-  if (namespaceFilter.value) list = list.filter((p) => p.namespace === namespaceFilter.value);
-  if (filter.value) {
-    const q = filter.value.toLowerCase();
-    list = list.filter((p) => p.name.includes(q) || p.namespace.includes(q));
-  }
+  const list = [...props.pods];
   list.sort((a, b) => {
     if (a.status !== "Running" && b.status === "Running") return -1;
     if (a.status === "Running" && b.status !== "Running") return 1;
@@ -132,18 +119,10 @@ const sorted = computed(() => {
 
 const colCount = 13;
 
-function isFocused(idx: number): boolean {
-  return props.focusedIndex === idx;
-}
-
-watch(
-  () => props.focusedIndex,
-  async (idx) => {
-    if (idx === undefined || idx < 0) return;
-    await nextTick();
-    document.querySelectorAll("[data-pod-row]")[idx]?.scrollIntoView({ block: "nearest" });
-  },
-);
+watch(focused, async (idx) => {
+  await nextTick();
+  document.querySelectorAll("[data-pod-row]")[idx]?.scrollIntoView({ block: "nearest" });
+});
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && selectedPod.value) {
@@ -151,17 +130,25 @@ function onKeydown(e: KeyboardEvent) {
     e.stopPropagation();
     return;
   }
-  if (e.key === "x" && props.focusedIndex !== undefined && props.focusedIndex >= 0) {
-    const pod = sorted.value[props.focusedIndex];
-    if (pod) {
-      const key = podKey(pod);
-      expandedPod.value = expandedPod.value === key ? null : key;
-    }
+  if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, .xterm")) return;
+  if (e.key === "j" || e.key === "ArrowDown") {
+    e.preventDefault();
+    focused.value = Math.min(focused.value + 1, sorted.value.length - 1);
     return;
   }
-  if (e.key === "e" && selectedPod.value && !(e.target as HTMLElement).closest(".xterm")) {
-    drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
+  if (e.key === "k" || e.key === "ArrowUp") {
+    e.preventDefault();
+    focused.value = Math.max(focused.value - 1, 0);
+    return;
   }
+  const pod = sorted.value[focused.value];
+  if (e.key === "Enter" && pod) return selectRow(pod);
+  if (e.key === "x" && pod) {
+    const key = podKey(pod);
+    expandedPod.value = expandedPod.value === key ? null : key;
+    return;
+  }
+  if (e.key === "e" && selectedPod.value) drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
 }
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
@@ -173,7 +160,6 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
     <div class="flex items-center gap-3 mb-1">
       <span class="text-xs text-zinc-500">PODS {{ sorted.length }}</span>
       <span v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500">⚠ no metrics</span>
-      <input ref="filterEl" v-model="filter" placeholder="/" @keydown.escape="filterEl?.blur()" class="bg-transparent border-b border-zinc-700 text-xs px-1 py-0.5 text-zinc-300 outline-none w-32" />
       <span class="text-zinc-700 text-xs">j/k:nav enter:open x:expand [/]:sub-tab r:refresh</span>
     </div>
 
@@ -204,8 +190,8 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               class="border-b border-zinc-800/30 cursor-pointer transition-colors"
               :class="[
                 selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
-                isFocused(idx) && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
-                selectedPod !== podKey(pod) && !isFocused(idx) ? 'row-hover' : '',
+                focused === idx && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
+                selectedPod !== podKey(pod) && focused !== idx ? 'row-hover' : '',
               ]"
             >
               <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
