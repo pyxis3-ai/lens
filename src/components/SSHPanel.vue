@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
 import { onMounted } from "vue";
 import { sshAttacks, loadSSH } from "../lib/ws";
+import { timeAgo } from "../lib/formatters";
 import ExpandableList from "./ExpandableList.vue";
 
 onMounted(loadSSH);
@@ -16,7 +16,6 @@ onMounted(loadSSH);
         <span class="text-red-400">invalid-user:{{ sshAttacks.invalidUsers }}</span>
         <span v-if="sshAttacks.failedPasswords" class="text-red-500">failed-pw:{{ sshAttacks.failedPasswords }}</span>
         <span class="text-zinc-600">probes:{{ sshAttacks.probes }}</span>
-        <button @click="loadSSH" class="text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
       </div>
       <div class="flex gap-2 text-xs flex-wrap items-center">
         <span class="text-zinc-600">IPs ({{ sshAttacks.topIPs.length }}):</span>
@@ -44,7 +43,7 @@ onMounted(loadSSH);
       <table class="w-full text-xs">
         <thead>
           <tr class="text-zinc-600 border-b border-zinc-800">
-            <th class="text-left px-2 py-1">TIME</th>
+            <th class="text-left px-2 py-1">AGE</th>
             <th class="text-left px-2 py-1">IP</th>
             <th class="text-left px-2 py-1">USER</th>
             <th class="text-left px-2 py-1">TYPE</th>
@@ -52,7 +51,7 @@ onMounted(loadSSH);
         </thead>
         <tbody>
           <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover border-b border-zinc-800/30">
-            <td class="px-2 py-0.5 text-zinc-600 whitespace-nowrap">{{ a.time }}</td>
+            <td class="px-2 py-0.5 text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
             <td class="px-2 py-0.5 text-zinc-400">{{ a.ip }}</td>
             <td class="px-2 py-0.5" :class="a.user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ a.user }}</td>
             <td class="px-2 py-0.5 text-zinc-500">{{ a.type }}</td>

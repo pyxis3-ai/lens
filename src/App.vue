@@ -1,105 +1,52 @@
 <script setup lang="ts">
-import { Boxes, Shield, ScrollText, RefreshCw } from "@lucide/vue";
+import { Boxes } from "@lucide/vue";
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
-import { connect, pods, security, nginxStats, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
-import SecurityPanel from "./components/SecurityPanel.vue";
-import EventsPanel from "./components/EventsPanel.vue";
-import NginxPanel from "./components/NginxPanel.vue";
-import AttackLog from "./components/AttackLog.vue";
-import SSHPanel from "./components/SSHPanel.vue";
-import BottomPanel from "./components/BottomPanel.vue";
+import { connect, pods, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter, panelTab } from "./lib/ws";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
+import BottomPanel from "./components/BottomPanel.vue";
 
-type Section = "resources" | "security" | "events";
-const SECTIONS: Section[] = ["resources", "security", "events"];
-const SECTION_ICONS = { resources: Boxes, security: Shield, events: ScrollText };
-
-const selectedSection = ref<Section>("resources");
 const searchEl = ref<HTMLInputElement | null>(null);
-
-type SecurityView = "fail2ban" | "traffic" | "attacks" | "ssh";
-const SECURITY_VIEWS: SecurityView[] = ["fail2ban", "traffic", "attacks", "ssh"];
-const securityView = ref<SecurityView>("fail2ban");
-
 const resourcesRef = ref<any>(null);
-const eventsRef = ref<any>(null);
 
 const allNamespaces = computed(() => [...new Set(pods.value.map((p) => p.namespace))].sort());
 const podCount = computed(() => pods.value.length);
 const runningCount = computed(() => pods.value.filter((p) => p.status === "Running" && p.ready).length);
 const issueCount = computed(() => pods.value.filter((p) => p.status !== "Running" || !p.ready || p.restarts > 0).length);
-const totalBanned = computed(() => security.value?.totalBanned || 0);
 
-function search() {
-  selectedSection.value = "resources";
-  searchEl.value?.focus();
+function loadPanel() {
+  if (panelTab.value === "security") loadAttacks();
+  if (panelTab.value === "events") loadEvents();
+}
+
+function refresh() {
+  loadResources();
+  loadLLM();
+  loadPanel();
 }
 
 function onKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === "k") {
     e.preventDefault();
-    search();
+    searchEl.value?.focus();
     return;
   }
-
-  const tag = (e.target as HTMLElement).tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
-  if ((e.target as HTMLElement).closest(".xterm")) return;
-
+  if ((e.target as HTMLElement).closest("input, textarea, select, .xterm")) return;
   if (e.key === "/") {
     e.preventDefault();
-    search();
-    return;
-  }
-
-  const tabNum = parseInt(e.key);
-  if (tabNum >= 1 && tabNum <= 3) {
-    selectedSection.value = SECTIONS[tabNum - 1];
-    return;
-  }
-
-  if (e.key === "[" || e.key === "]") {
-    const dir = e.key === "]" ? 1 : -1;
-    if (selectedSection.value === "security") {
-      const idx = SECURITY_VIEWS.indexOf(securityView.value);
-      securityView.value = SECURITY_VIEWS[(idx + dir + SECURITY_VIEWS.length) % SECURITY_VIEWS.length];
-    } else if (selectedSection.value === "resources" && resourcesRef.value?.cycleTab) {
-      resourcesRef.value.cycleTab(dir);
-    } else if (selectedSection.value === "events" && eventsRef.value?.cycleTab) {
-      eventsRef.value.cycleTab(dir);
-    }
-    return;
-  }
-
-  if (e.key === "r") {
-    if (selectedSection.value === "security") loadAttacks();
-    if (selectedSection.value === "events") loadEvents();
-    if (selectedSection.value === "resources") loadResources();
-    return;
-  }
+    searchEl.value?.focus();
+  } else if (e.key === "[" || e.key === "]") resourcesRef.value?.cycleTab(e.key === "]" ? 1 : -1);
+  else if (e.key === "r") refresh();
 }
 
-watch(selectedSection, (section) => {
-  if (section === "security") loadAttacks();
-  if (section === "events") loadEvents();
-  if (section === "resources") loadResources();
-});
+watch(panelTab, loadPanel);
 
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
 onMounted(() => {
   connect();
-  loadResources();
   loadThresholds();
-  loadLLM();
+  refresh();
   document.addEventListener("keydown", onKeydown);
-  refreshInterval = setInterval(() => {
-    if (selectedSection.value === "security") loadAttacks();
-    if (selectedSection.value === "events") loadEvents();
-    if (selectedSection.value === "resources") {
-      loadResources();
-      loadLLM();
-    }
-  }, 30000);
+  refreshInterval = setInterval(refresh, 30000);
 });
 
 onUnmounted(() => {
@@ -111,27 +58,11 @@ onUnmounted(() => {
 <template>
   <div class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
     <div class="flex-1 p-2 sm:p-3 space-y-2">
-      <div class="flex items-center gap-1 border-b border-zinc-800 pb-1.5 pt-1">
-        <nav class="flex gap-0.5">
-          <button
-            v-for="t in SECTIONS"
-            :key="t"
-            :title="t"
-            @click="selectedSection = t"
-            :class="selectedSection === t ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:bg-zinc-800'"
-            class="px-2 sm:px-3 py-0.5 text-xs transition-colors rounded-sm"
-          >
-            <component :is="SECTION_ICONS[t]" :size="14" />
-            <template v-if="t === 'resources'">
-              <span class="opacity-60 ml-1">{{ runningCount }}/{{ podCount }}</span
-              ><span v-if="issueCount" class="text-amber-300 ml-0.5">{{ issueCount }}</span>
-            </template>
-            <template v-else-if="t === 'security'">
-              <span v-if="totalBanned" class="text-red-300 ml-1">{{ totalBanned }}</span>
-            </template>
-          </button>
-        </nav>
-        <select v-model="namespaceFilter" class="bg-zinc-800 border border-zinc-700 text-zinc-400 text-xs rounded px-1.5 py-0.5 ml-2 max-w-28">
+      <div class="flex items-center gap-2 border-b border-zinc-800 pb-1.5 pt-1 text-xs">
+        <span class="text-zinc-400 inline-flex items-center gap-1" title="Pods ready of all pods, then pods that are not ready or have restarted">
+          <Boxes :size="14" />{{ runningCount }}/{{ podCount }}<span v-if="issueCount" class="text-amber-300">{{ issueCount }}</span>
+        </span>
+        <select v-model="namespaceFilter" class="bg-zinc-800 border border-zinc-700 text-zinc-400 rounded px-1.5 py-0.5 max-w-28">
           <option value="">all ns</option>
           <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
         </select>
@@ -141,37 +72,13 @@ onUnmounted(() => {
           type="search"
           placeholder="Search name or namespace"
           title="Filters every resource list (⌘K or /)"
-          class="bg-zinc-800 border border-zinc-700 text-zinc-300 placeholder-zinc-600 text-xs rounded px-1.5 py-0.5 ml-1 w-28 sm:w-56 outline-none focus:border-emerald-600"
-          @input="selectedSection = 'resources'"
+          class="bg-zinc-800 border border-zinc-700 text-zinc-300 placeholder-zinc-600 rounded px-1.5 py-0.5 w-28 sm:w-56 outline-none focus:border-emerald-600"
           @keydown.escape="searchEl?.blur()"
         />
-        <div class="flex items-center gap-2 ml-auto">
-          <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav /:search</span>
-        </div>
+        <span class="text-zinc-700 hidden sm:inline ml-auto">[/]:kind j/k:nav enter:open x:containers r:refresh /:search `:panel</span>
       </div>
 
-      <ResourcesPanel v-if="selectedSection === 'resources'" ref="resourcesRef" />
-
-      <template v-else-if="selectedSection === 'security'">
-        <div class="flex items-center gap-1 mb-2">
-          <button
-            v-for="t in SECURITY_VIEWS"
-            :key="t"
-            @click="securityView = t"
-            :class="securityView === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
-            class="px-2 py-0.5 text-xs rounded transition-colors"
-          >
-            {{ t }}
-          </button>
-          <button @click="loadAttacks" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
-        </div>
-        <SecurityPanel v-if="securityView === 'fail2ban'" :data="security" />
-        <NginxPanel v-else-if="securityView === 'traffic'" :data="nginxStats" />
-        <AttackLog v-else-if="securityView === 'attacks'" />
-        <SSHPanel v-else-if="securityView === 'ssh'" />
-      </template>
-
-      <EventsPanel v-else-if="selectedSection === 'events'" ref="eventsRef" />
+      <ResourcesPanel ref="resourcesRef" />
     </div>
     <BottomPanel />
   </div>

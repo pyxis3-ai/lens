@@ -42,20 +42,18 @@ const filtered = computed(() => ({
 
 const ns: ResourceCol = { h: "NS", cls: "text-zinc-500", val: (r) => r.namespace };
 const nm: ResourceCol = { h: "NAME", cls: "text-zinc-300", val: (r) => r.name };
+const ready: ResourceCol = {
+  h: "READY",
+  r: true,
+  cls: (r) => (!r.replicas ? "text-zinc-600" : r.ready === r.replicas ? "text-emerald-400" : "text-amber-400"),
+  val: (r) => `${r.ready}/${r.replicas}`,
+};
 const age: ResourceCol = { h: "AGE", r: true, cls: "text-zinc-600", val: (r) => timeAgo(r.age) };
 const img: ResourceCol = { h: "IMAGE", cls: "text-zinc-600 max-w-48 truncate", val: (r) => r.image };
 
 const cols: Record<string, ResourceCol[]> = {
-  deploy: [
-    ns,
-    nm,
-    { h: "READY", r: true, cls: (r) => (r.ready === r.replicas ? "text-emerald-400" : "text-amber-400"), val: (r) => `${r.ready}/${r.replicas}` },
-    { h: "UP-TO-DATE", r: true, val: (r) => r.upToDate },
-    { h: "AVAILABLE", r: true, val: (r) => r.available },
-    age,
-    img,
-  ],
-  sts: [ns, nm, { h: "READY", r: true, cls: (r) => (r.ready === r.replicas ? "text-emerald-400" : "text-amber-400"), val: (r) => `${r.ready}/${r.replicas}` }, age, img],
+  deploy: [ns, nm, ready, { h: "UP-TO-DATE", r: true, val: (r) => r.upToDate }, { h: "AVAILABLE", r: true, val: (r) => r.available }, age, img],
+  sts: [ns, nm, ready, age, img],
   ds: [
     ns,
     nm,

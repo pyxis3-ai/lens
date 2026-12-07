@@ -64,7 +64,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
               </div>
               <div class="overflow-auto max-h-96 p-2">
                 <pre v-if="dLoading" class="text-xs text-zinc-600 animate-pulse">loading...</pre>
-                <pre v-else class="text-xs text-zinc-400 whitespace-pre-wrap">{{ JSON.stringify(dData, null, 2) }}</pre>
+                <pre v-else class="text-xs text-zinc-400 whitespace-pre-wrap break-all">{{ JSON.stringify(dData, (k, v) => (k === "managedFields" ? undefined : v), 2) }}</pre>
               </div>
             </td>
           </tr>

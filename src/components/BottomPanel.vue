@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { Bell, HeartPulse, Server, ChevronDown, ChevronUp } from "@lucide/vue";
+import { Bell, HeartPulse, Server, Shield, ScrollText, ChevronDown, ChevronUp } from "@lucide/vue";
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { activeAlerts, services, nodes, panelTab } from "../lib/ws";
+import { activeAlerts, services, nodes, security, panelTab } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
 import HealthPanel from "./HealthPanel.vue";
 import NodeBar from "./NodeBar.vue";
+import SecurityTabs from "./SecurityTabs.vue";
+import EventsPanel from "./EventsPanel.vue";
 import StealPanel from "./StealPanel.vue";
 import SystemPanel from "./SystemPanel.vue";
 
-const TABS = ["alerts", "health", "node"] as const;
-const ICONS = { alerts: Bell, health: HeartPulse, node: Server };
+const TABS = ["alerts", "health", "node", "security", "events"] as const;
+const ICONS = { alerts: Bell, health: HeartPulse, node: Server, security: Shield, events: ScrollText };
 const nodeFaults = computed(() => nodes.value.reduce((n, node) => n + node.conditions.length + (node.status === "Ready" ? 0 : 1), 0));
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
@@ -50,6 +52,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
         <span v-if="t === 'node' && nodeFaults" class="text-red-400">{{ nodeFaults }}</span>
+        <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>
       </button>
       <SystemPanel class="ml-auto" />
       <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-2" />
@@ -58,6 +61,8 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
       <AlertsPanel v-if="panelTab === 'alerts'" />
       <HealthPanel v-else-if="panelTab === 'health'" :services="services" />
       <NodeBar v-else-if="panelTab === 'node'" />
+      <SecurityTabs v-else-if="panelTab === 'security'" />
+      <EventsPanel v-else-if="panelTab === 'events'" />
       <StealPanel v-else />
     </div>
   </div>

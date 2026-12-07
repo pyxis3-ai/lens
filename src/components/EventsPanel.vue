@@ -8,17 +8,11 @@ type EventView = "events" | "certs";
 const EVENT_VIEWS: EventView[] = ["events", "certs"];
 const active = ref<EventView>("events");
 
-function cycleTab(dir: number) {
-  const idx = EVENT_VIEWS.indexOf(active.value);
-  active.value = EVENT_VIEWS[(idx + dir + EVENT_VIEWS.length) % EVENT_VIEWS.length];
-}
-
-defineExpose({ cycleTab });
 const expandedEvent = ref(-1);
 </script>
 
 <template>
-  <div>
+  <div class="p-2">
     <div class="flex items-center gap-1 mb-2">
       <button
         v-for="t in EVENT_VIEWS"

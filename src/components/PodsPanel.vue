@@ -157,11 +157,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 
 <template>
   <div>
-    <div class="flex items-center gap-3 mb-1">
-      <span class="text-xs text-zinc-500">PODS {{ sorted.length }}</span>
-      <span v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500"><TriangleAlert :size="12" /> no metrics</span>
-      <span class="text-zinc-700 text-xs">j/k:nav enter:open x:expand [/]:sub-tab r:refresh</span>
-    </div>
+    <div v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500 mb-1"><TriangleAlert :size="12" /> no metrics</div>
 
     <div class="overflow-x-auto">
       <table class="w-full text-xs">

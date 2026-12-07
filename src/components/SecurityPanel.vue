@@ -19,13 +19,13 @@ function toggle(name: string) {
     </div>
 
     <div v-for="(jail, name) in data.fail2ban" :key="name" class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-1.5">
-      <div class="flex items-center gap-3 text-xs cursor-pointer" @click="toggle(String(name))">
+      <div class="grid grid-cols-[1rem_9rem_6rem_5rem_6rem_1fr] items-center gap-3 text-xs cursor-pointer" @click="toggle(String(name))">
         <span class="text-zinc-500">{{ expandedJail === name ? "▾" : "▸" }}</span>
         <span class="text-zinc-400 font-medium">{{ name }}</span>
-        <span :class="jail.banned > 0 ? 'text-red-400' : 'text-zinc-600'">{{ jail.banned }} banned</span>
-        <span class="text-zinc-600">{{ jail.totalBanned }} total</span>
-        <span v-if="jail.probes" class="text-amber-400/70">{{ jail.probes }} probes</span>
-        <span v-if="jail.uniqueProbeIPs" class="text-zinc-600">({{ jail.uniqueProbeIPs }} ips)</span>
+        <span :class="jail.banned > 0 ? 'text-red-400' : 'text-zinc-600'" class="text-right">{{ jail.banned }} banned</span>
+        <span class="text-zinc-600 text-right">{{ jail.totalBanned }} total</span>
+        <span :class="jail.probes ? 'text-amber-400/70' : 'text-zinc-700'" class="text-right">{{ jail.probes }} probes</span>
+        <span class="text-zinc-600">{{ jail.uniqueProbeIPs ? `from ${jail.uniqueProbeIPs} addresses` : "" }}</span>
       </div>
 
       <div v-if="expandedJail === name" class="mt-1.5 space-y-1">
