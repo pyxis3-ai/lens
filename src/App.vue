@@ -1,22 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
-import {
-  connect,
-  system,
-  pods,
-  security,
-  services,
-  nginxStats,
-  activeAlerts,
-  connected,
-  loadAttacks,
-  loadEvents,
-  loadResources,
-  loadThresholds,
-  loadLLM,
-  namespaceFilter,
-  searchFilter,
-} from "./lib/ws";
+import { connect, system, pods, security, services, nginxStats, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
 import SystemPanel from "./components/SystemPanel.vue";
 import SecurityPanel from "./components/SecurityPanel.vue";
 import EventsPanel from "./components/EventsPanel.vue";
@@ -24,7 +8,7 @@ import HealthPanel from "./components/HealthPanel.vue";
 import NginxPanel from "./components/NginxPanel.vue";
 import AttackLog from "./components/AttackLog.vue";
 import SSHPanel from "./components/SSHPanel.vue";
-import AlertBar from "./components/AlertBar.vue";
+import BottomPanel from "./components/BottomPanel.vue";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import NodeBar from "./components/NodeBar.vue";
 
@@ -126,9 +110,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-zinc-950 text-zinc-100">
-    <div class="p-2 sm:p-3 space-y-2">
-      <AlertBar :alerts="activeAlerts" />
+  <div class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+    <div class="flex-1 p-2 sm:p-3 space-y-2">
       <SystemPanel :data="system" />
       <NodeBar />
       <HealthPanel :services="services" />
@@ -195,5 +178,6 @@ onUnmounted(() => {
 
       <EventsPanel v-else-if="selectedSection === 'events'" ref="eventsRef" />
     </div>
+    <BottomPanel />
   </div>
 </template>

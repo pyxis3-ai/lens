@@ -2,17 +2,11 @@
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor } from "../lib/formatters";
-import { postJson } from "../lib/ws";
-import LogViewer from "./LogViewer.vue";
-import ExecTerminal from "./ExecTerminal.vue";
+import { postJson, openPod, panelTab } from "../lib/ws";
 
 const props = defineProps<{ pods: Pod[] }>();
 const focused = ref(-1);
 const expandedPod = ref<string | null>(null);
-const selectedPod = ref<string | null>(null);
-const logPanelEl = ref<HTMLElement | null>(null);
-const drillMode = ref<"logs" | "exec">("logs");
-const execContainer = ref("");
 const sortField = ref<"namespace" | "cpu" | "memory" | "restarts" | "name">("namespace");
 const sortDesc = ref(false);
 
@@ -48,26 +42,11 @@ function podKey(pod: Pod) {
   return `${pod.namespace}/${pod.name}`;
 }
 
-function selectRow(pod: Pod) {
-  const key = podKey(pod);
-  if (selectedPod.value === key) {
-    selectedPod.value = null;
-  } else {
-    selectedPod.value = key;
-    drillMode.value = "logs";
-    execContainer.value = pod.containers[0]?.name || "";
-    nextTick(() => logPanelEl.value?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
-}
+const isOpen = (pod: Pod) => openPod.value?.namespace === pod.namespace && openPod.value.name === pod.name;
 
-function selectedNs(key: string) {
-  return key.split("/")[0];
-}
-function selectedName(key: string) {
-  return key.split("/")[1];
-}
-function containerNames(key: string): string[] {
-  return props.pods.find((p) => podKey(p) === key)?.containers?.map((c) => c.name) || [];
+function selectRow(pod: Pod) {
+  openPod.value = { namespace: pod.namespace, name: pod.name, containers: pod.containers.map((c) => c.name) };
+  if (panelTab.value !== "shell") panelTab.value = "logs";
 }
 
 function pctOfReq(pod: Pod, type: "cpu" | "mem"): string {
@@ -125,11 +104,6 @@ watch(focused, async (idx) => {
 });
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape" && selectedPod.value) {
-    selectedPod.value = null;
-    e.stopPropagation();
-    return;
-  }
   if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, .xterm")) return;
   if (e.key === "j" || e.key === "ArrowDown") {
     e.preventDefault();
@@ -148,7 +122,6 @@ function onKeydown(e: KeyboardEvent) {
     expandedPod.value = expandedPod.value === key ? null : key;
     return;
   }
-  if (e.key === "e" && selectedPod.value) drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
 }
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
@@ -189,9 +162,9 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               data-pod-row
               class="border-b border-zinc-800/30 cursor-pointer transition-colors"
               :class="[
-                selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
-                focused === idx && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
-                selectedPod !== podKey(pod) && focused !== idx ? 'row-hover' : '',
+                isOpen(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
+                focused === idx && !isOpen(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
+                !isOpen(pod) && focused !== idx ? 'row-hover' : '',
               ]"
             >
               <td class="px-2 py-0.5" :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
@@ -229,34 +202,6 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                     <span v-if="c.limits.memory" class="text-zinc-700">lim:{{ formatBytes(c.limits.memory) }}</span>
                     <span class="text-zinc-700 truncate">{{ c.image }}</span>
                   </div>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="selectedPod === podKey(pod)" ref="logPanelEl" class="bg-emerald-900/10">
-              <td :colspan="colCount" class="p-0">
-                <div class="px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50 flex items-center gap-2">
-                  <div class="flex gap-0.5">
-                    <button @click.stop="drillMode = 'logs'" :class="drillMode === 'logs' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'" class="px-1.5 py-0 rounded text-xs">
-                      logs
-                    </button>
-                    <button @click.stop="drillMode = 'exec'" :class="drillMode === 'exec' ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'" class="px-1.5 py-0 rounded text-xs">
-                      exec
-                    </button>
-                  </div>
-                  <select
-                    v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1"
-                    v-model="execContainer"
-                    @click.stop
-                    class="bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1 py-0"
-                  >
-                    <option v-for="c in containerNames(selectedPod)" :key="c" :value="c">{{ c }}</option>
-                  </select>
-                  <span class="text-zinc-600 ml-auto text-xs">e:toggle esc</span>
-                  <button @click.stop="selectedPod = null" class="text-zinc-500 hover:text-zinc-300 ml-1">✕</button>
-                </div>
-                <div class="overflow-auto max-h-96">
-                  <LogViewer v-if="drillMode === 'logs'" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" />
-                  <ExecTerminal v-else-if="drillMode === 'exec' && execContainer" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" :container="execContainer" />
                 </div>
               </td>
             </tr>
