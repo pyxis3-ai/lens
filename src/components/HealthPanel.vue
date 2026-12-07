@@ -5,7 +5,7 @@ defineProps<{ services: ServiceHealth[] }>();
 </script>
 
 <template>
-  <div v-if="services.length" class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-1.5">
+  <div class="px-3 py-2">
     <div class="flex flex-wrap gap-x-3 gap-y-0.5">
       <a
         v-for="svc in services"

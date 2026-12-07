@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
-import { connect, system, pods, security, services, nginxStats, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
+import { connect, system, pods, security, nginxStats, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
 import SystemPanel from "./components/SystemPanel.vue";
 import SecurityPanel from "./components/SecurityPanel.vue";
 import EventsPanel from "./components/EventsPanel.vue";
-import HealthPanel from "./components/HealthPanel.vue";
 import NginxPanel from "./components/NginxPanel.vue";
 import AttackLog from "./components/AttackLog.vue";
 import SSHPanel from "./components/SSHPanel.vue";
@@ -114,7 +113,6 @@ onUnmounted(() => {
     <div class="flex-1 p-2 sm:p-3 space-y-2">
       <SystemPanel :data="system" />
       <NodeBar />
-      <HealthPanel :services="services" />
 
       <div class="flex items-center gap-1 border-b border-zinc-800 pb-1.5 pt-1">
         <nav class="flex gap-0.5">
