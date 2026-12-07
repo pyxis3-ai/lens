@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
-import { connect, system, pods, security, nginxStats, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
+import { connect, system, pods, security, nginxStats, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter, searchFilter } from "./lib/ws";
 import SystemPanel from "./components/SystemPanel.vue";
 import SecurityPanel from "./components/SecurityPanel.vue";
 import EventsPanel from "./components/EventsPanel.vue";
@@ -110,8 +110,10 @@ onUnmounted(() => {
 
 <template>
   <div class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
-    <div class="flex-1 p-2 sm:p-3 space-y-2">
+    <header class="sticky top-0 z-20 bg-zinc-950 border-b border-zinc-800">
       <SystemPanel :data="system" />
+    </header>
+    <div class="flex-1 p-2 sm:p-3 space-y-2">
       <NodeBar />
 
       <div class="flex items-center gap-1 border-b border-zinc-800 pb-1.5 pt-1">
@@ -149,7 +151,6 @@ onUnmounted(() => {
         />
         <div class="flex items-center gap-2 ml-auto">
           <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav /:search</span>
-          <span :class="connected ? 'text-emerald-400' : 'text-red-400'" class="text-xs" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
         </div>
       </div>
 

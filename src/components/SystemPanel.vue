@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import type { SystemMetrics } from "../lib/types";
 import { formatUptime, formatRate, barColor, metricColor } from "../lib/formatters";
-import { alertThresholds } from "../lib/ws";
+import { alertThresholds, connected } from "../lib/ws";
 import StealPanel from "./StealPanel.vue";
 
 defineProps<{ data: SystemMetrics | null }>();
@@ -11,7 +11,7 @@ const st = computed(() => alertThresholds.value.steal);
 </script>
 
 <template>
-  <div v-if="data" class="bg-zinc-900/50 border border-zinc-800/50 rounded px-3 py-1 text-xs flex items-center gap-3 flex-wrap">
+  <div v-if="data" class="px-3 sm:px-4 py-1.5 text-xs flex items-center gap-3 flex-wrap">
     <div class="flex items-center gap-1">
       <span class="text-zinc-500">CPU</span>
       <div class="h-3 bg-zinc-800 rounded-sm w-12 overflow-hidden relative">
@@ -55,8 +55,9 @@ const st = computed(() => alertThresholds.value.steal);
       <span>tcp:{{ data.network.connections }}</span>
       <span>load:{{ data.cpu.load1.toFixed(1) }}</span>
       <span>up:{{ formatUptime(data.uptime) }}</span>
+      <span :class="connected ? 'text-emerald-400' : 'text-red-400'" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
     </div>
   </div>
-  <div v-else class="text-zinc-600 text-xs animate-pulse">connecting...</div>
+  <div v-else class="px-3 sm:px-4 py-1.5 text-zinc-600 text-xs animate-pulse">connecting...</div>
   <StealPanel v-if="data?.cpu.steal && showSteal" @close="showSteal = false" />
 </template>
