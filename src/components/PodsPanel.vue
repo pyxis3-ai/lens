@@ -8,6 +8,7 @@ import ExecTerminal from "./ExecTerminal.vue";
 
 const props = defineProps<{ pods: Pod[]; focusedIndex?: number }>();
 const filter = ref("");
+const filterEl = ref<HTMLInputElement | null>(null);
 const expandedPod = ref<string | null>(null);
 const selectedPod = ref<string | null>(null);
 const logPanelEl = ref<HTMLElement | null>(null);
@@ -53,7 +54,7 @@ function selectByKey(key: string) {
   if (pod) selectRow(pod);
 }
 
-defineExpose({ selectByKey });
+defineExpose({ selectByKey, focusFilter: () => filterEl.value?.focus() });
 
 function selectRow(pod: Pod) {
   const key = podKey(pod);
@@ -172,7 +173,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
     <div class="flex items-center gap-3 mb-1">
       <span class="text-xs text-zinc-500">PODS {{ sorted.length }}</span>
       <span v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500">⚠ no metrics</span>
-      <input v-model="filter" placeholder="/" class="bg-transparent border-b border-zinc-700 text-xs px-1 py-0.5 text-zinc-300 outline-none w-32" />
+      <input ref="filterEl" v-model="filter" placeholder="/" @keydown.escape="filterEl?.blur()" class="bg-transparent border-b border-zinc-700 text-xs px-1 py-0.5 text-zinc-300 outline-none w-32" />
       <span class="text-zinc-700 text-xs">j/k:nav enter:open x:expand [/]:sub-tab r:refresh</span>
     </div>
 

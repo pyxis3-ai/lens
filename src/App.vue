@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, computed, watch } from "vue";
+import { onMounted, onUnmounted, ref, computed, watch, nextTick } from "vue";
 import { connect, system, pods, security, services, nginxStats, activeAlerts, connected, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, namespaceFilter } from "./lib/ws";
 import SystemPanel from "./components/SystemPanel.vue";
 import SecurityPanel from "./components/SecurityPanel.vue";
@@ -11,9 +11,6 @@ import SSHPanel from "./components/SSHPanel.vue";
 import AlertBar from "./components/AlertBar.vue";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import NodeBar from "./components/NodeBar.vue";
-
-const spotlightOpen = ref(false);
-const spotlightQuery = ref("");
 
 type Section = "resources" | "security" | "events";
 const SECTIONS: Section[] = ["resources", "security", "events"];
@@ -34,24 +31,28 @@ const runningCount = computed(() => pods.value.filter((p) => p.status === "Runni
 const issueCount = computed(() => pods.value.filter((p) => p.status !== "Running" || !p.ready || p.restarts > 0).length);
 const totalBanned = computed(() => security.value?.totalBanned || 0);
 
+async function findPod() {
+  selectedSection.value = "resources";
+  await nextTick();
+  resourcesRef.value?.focusPodFilter();
+}
+
 function onKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === "k") {
     e.preventDefault();
-    spotlightOpen.value = !spotlightOpen.value;
-    spotlightQuery.value = "";
+    findPod();
     return;
-  }
-
-  if (e.key === "Escape") {
-    if (spotlightOpen.value) {
-      spotlightOpen.value = false;
-      return;
-    }
   }
 
   const tag = (e.target as HTMLElement).tagName;
   if (tag === "INPUT" || tag === "TEXTAREA") return;
   if ((e.target as HTMLElement).closest(".xterm")) return;
+
+  if (e.key === "/") {
+    e.preventDefault();
+    findPod();
+    return;
+  }
 
   const tabNum = parseInt(e.key);
   if (tabNum >= 1 && tabNum <= 3) {
@@ -131,23 +132,6 @@ onUnmounted(() => {
 
 <template>
   <div class="min-h-screen bg-zinc-950 text-zinc-100">
-    <div class="border-b border-zinc-800 bg-zinc-950/80 sticky top-0 z-20">
-      <div class="flex items-center gap-3 px-4 py-2">
-        <h1 class="text-sm font-bold text-white tracking-tight uppercase">Lens</h1>
-        <button
-          @click="spotlightOpen = true"
-          class="ml-auto flex items-center gap-1.5 bg-zinc-800/50 border border-zinc-700/50 rounded px-2.5 py-1 text-xs text-zinc-500 hover:text-zinc-300 hover:border-zinc-600 transition-colors"
-        >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          Search
-          <kbd class="text-[10px] text-zinc-600 ml-2">⌘K</kbd>
-        </button>
-        <span :class="connected ? 'text-emerald-400' : 'text-red-400'" class="text-xs ml-2">{{ connected ? "●" : "○" }}</span>
-      </div>
-    </div>
-
     <div class="p-2 sm:p-3 space-y-2">
       <AlertBar :alerts="activeAlerts" />
       <SystemPanel :data="system" />
@@ -178,7 +162,8 @@ onUnmounted(() => {
           <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
         </select>
         <div class="flex items-center gap-2 ml-auto">
-          <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav</span>
+          <span class="text-zinc-700 text-xs hidden sm:inline">1-3:tabs [/]:sub r:refresh j/k:nav /:find</span>
+          <span :class="connected ? 'text-emerald-400' : 'text-red-400'" class="text-xs" :title="connected ? 'Live' : 'Reconnecting'">{{ connected ? "●" : "○" }}</span>
         </div>
       </div>
 
@@ -204,40 +189,6 @@ onUnmounted(() => {
       </template>
 
       <EventsPanel v-else-if="selectedSection === 'events'" ref="eventsRef" />
-    </div>
-
-    <div v-if="spotlightOpen" class="fixed inset-0 bg-black/60 flex items-start justify-center pt-[20vh] z-50" @click.self="spotlightOpen = false">
-      <div class="bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl w-full max-w-md mx-4">
-        <div class="flex items-center gap-2 px-4 py-3 border-b border-zinc-800">
-          <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            v-model="spotlightQuery"
-            autofocus
-            placeholder="Search pods, deployments, namespaces..."
-            class="bg-transparent text-sm text-zinc-200 outline-none flex-1"
-            @keydown.escape="spotlightOpen = false"
-          />
-        </div>
-        <div class="max-h-64 overflow-auto p-2">
-          <template v-if="spotlightQuery">
-            <div
-              v-for="pod in pods.filter((p) => p.name.toLowerCase().includes(spotlightQuery.toLowerCase()) || p.namespace.toLowerCase().includes(spotlightQuery.toLowerCase())).slice(0, 10)"
-              :key="`${pod.namespace}/${pod.name}`"
-              @click="
-                selectedSection = 'resources';
-                spotlightOpen = false;
-              "
-              class="px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 rounded cursor-pointer flex items-center gap-2"
-            >
-              <span :class="pod.ready ? 'text-emerald-400' : 'text-red-400'">●</span>
-              <span class="text-zinc-500">{{ pod.namespace }}/</span>{{ pod.name }}
-            </div>
-          </template>
-          <div v-else class="px-3 py-2 text-xs text-zinc-600">Type to search...</div>
-        </div>
-      </div>
     </div>
   </div>
 </template>

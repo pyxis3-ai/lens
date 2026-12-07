@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, nextTick } from "vue";
 import {
   pods,
   deployments,
@@ -173,7 +173,13 @@ function selectPodByKey(key: string) {
   podsRef.value?.selectByKey?.(key);
 }
 
-defineExpose({ cycleTab, isPodsActive, selectPodByKey });
+async function focusPodFilter() {
+  active.value = "pods";
+  await nextTick();
+  podsRef.value?.focusFilter();
+}
+
+defineExpose({ cycleTab, isPodsActive, selectPodByKey, focusPodFilter });
 
 const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : t === "pods" ? pods.value.length : (filtered.value as any)[t].length);
 </script>
