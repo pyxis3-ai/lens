@@ -1,10 +1,25 @@
 <script setup lang="ts">
+import { LockOpen } from "@lucide/vue";
 import { computed, ref } from "vue";
 import type { SecuritySummary } from "../lib/types";
+import { getJson, hostAccess, postJson } from "../lib/ws";
+import Ip from "./Ip.vue";
 
 const props = defineProps<{ data: SecuritySummary | null }>();
 const expandedJail = ref<string | null>(null);
+const bans = ref<{ ip: string; until?: string }[]>([]);
 const jails = computed(() => Object.entries(props.data?.fail2ban ?? {}).sort(([a, x], [b, y]) => y.banned - x.banned || a.localeCompare(b)));
+
+async function expand(name: string | null) {
+  expandedJail.value = name;
+  bans.value = name ? (hostAccess.value ? await getJson(`/api/security/bans?jail=${name}`) : props.data!.fail2ban[name].bannedIPs.map((ip) => ({ ip }))) : [];
+}
+
+async function unban(jail: string, ip: string) {
+  if (!confirm(`Lift the ban on ${ip} in ${jail}?`)) return;
+  await postJson("/api/security/unban", { jail, ip });
+  await expand(jail);
+}
 </script>
 
 <template>
@@ -32,7 +47,7 @@ const jails = computed(() => Object.entries(props.data?.fail2ban ?? {}).sort(([a
       </thead>
       <tbody>
         <template v-for="[name, jail] in jails" :key="name">
-          <tr class="cursor-pointer" :class="expandedJail === name ? 'bg-zinc-800/30' : 'row-hover'" @click="expandedJail = expandedJail === name ? null : name">
+          <tr class="cursor-pointer" :class="expandedJail === name ? 'bg-zinc-800/30' : 'row-hover'" @click="expand(expandedJail === name ? null : name)">
             <td class="text-zinc-500">{{ expandedJail === name ? "▾" : "▸" }}</td>
             <td class="text-zinc-300 whitespace-nowrap">{{ name }}</td>
             <td class="text-right" :class="jail.banned ? 'text-red-400' : 'text-zinc-600'">{{ jail.banned }}</td>
@@ -42,17 +57,33 @@ const jails = computed(() => Object.entries(props.data?.fail2ban ?? {}).sort(([a
             <td></td>
           </tr>
           <tr v-if="expandedJail === name" class="bg-zinc-900/30">
-            <td colspan="7" class="px-4 py-1.5 space-y-1">
-              <div class="text-zinc-500">banned now ({{ jail.bannedIPs.length }})</div>
-              <div class="flex flex-wrap gap-1">
-                <span v-for="ip in jail.bannedIPs" :key="ip" class="bg-red-900/20 text-red-400 px-1.5 rounded">{{ ip }}</span>
-              </div>
-              <template v-if="jail.probeIPs.length">
-                <div class="text-zinc-500">recent attempts from ({{ jail.uniqueProbeIPs }})</div>
-                <div class="flex flex-wrap gap-1">
-                  <span v-for="ip in jail.probeIPs" :key="ip" class="bg-amber-900/20 text-amber-400/80 px-1.5 rounded">{{ ip }}</span>
+            <td colspan="7" class="px-4 py-1.5">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-2 items-start">
+                <div>
+                  <div class="text-zinc-500 mb-0.5">banned now ({{ bans.length }})</div>
+                  <table class="data">
+                    <tbody>
+                      <tr v-for="ban in bans" :key="ban.ip" class="row-hover">
+                        <td class="text-red-400"><Ip :ip="ban.ip" /></td>
+                        <td class="text-zinc-500 whitespace-nowrap">{{ ban.until ? `until ${ban.until}` : "" }}</td>
+                        <td class="text-right">
+                          <button v-if="hostAccess" class="text-zinc-600 hover:text-emerald-400" title="Lift this ban" @click.stop="unban(name, ban.ip)"><LockOpen :size="12" /></button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-              </template>
+                <div v-if="jail.probeIPs.length">
+                  <div class="text-zinc-500 mb-0.5">recent attempts from ({{ jail.uniqueProbeIPs }})</div>
+                  <table class="data">
+                    <tbody>
+                      <tr v-for="ip in jail.probeIPs" :key="ip" class="row-hover">
+                        <td class="text-amber-400/80"><Ip :ip="ip" /></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </td>
           </tr>
         </template>

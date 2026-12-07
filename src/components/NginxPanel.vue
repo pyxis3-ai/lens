@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { NginxStats } from "../lib/types";
 import { httpStatusCategoryColor, formatBytes } from "../lib/formatters";
 import ExpandableList from "./ExpandableList.vue";
+import Ip from "./Ip.vue";
 
 const props = defineProps<{ data: NginxStats | null }>();
 
@@ -34,7 +35,7 @@ const sortedHosts = computed(() => {
         <ExpandableList :items="data.topIPs" :limit="8">
           <template #default="{ item }">
             <div class="text-xs flex justify-between">
-              <span class="text-zinc-400 truncate">{{ item.ip }}</span>
+              <span class="text-zinc-400 truncate"><Ip :ip="item.ip" /></span>
               <span class="text-amber-400 ml-2">{{ item.count }}</span>
             </div>
           </template>

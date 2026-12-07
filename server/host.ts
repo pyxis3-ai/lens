@@ -1,24 +1,41 @@
 import { readFile } from "fs/promises";
+import { existsSync } from "fs";
 import { dirname } from "path";
 import { config } from "./config";
+import { memo } from "./cache";
 import { k8sGet, parseMem } from "./k8s";
-import type { DiskReport } from "../src/lib/types";
+import type { DiskReport, Machine } from "../src/lib/types";
+
+export const ENTER_HOST = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"];
+export const HOST_ROOT = "/proc/1/root";
 
 type Image = DiskReport["images"][number];
 type Volume = DiskReport["volumes"][number];
-
-export const ENTER_HOST = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"];
+type Folder = DiskReport["folders"][number];
 
 const bare = (ref: string) => {
   const name = ref.replace(/^docker\.io\/(library\/)?/, "");
   return name.includes("@") || name.split("/").pop()!.includes(":") ? name : `${name}:latest`;
 };
+const depth = (path: string) => path.split("/").filter(Boolean).length;
 
 export async function host(cmd: string[]): Promise<string> {
   const proc = Bun.spawn([...ENTER_HOST, ...cmd], { stdout: "pipe", stderr: "ignore" });
   const out = await new Response(proc.stdout).text();
   await proc.exited;
   return out;
+}
+
+export async function volumePaths(): Promise<Volume[]> {
+  return ((await k8sGet("/api/v1/persistentvolumes"))?.items ?? [])
+    .map((pv: any) => ({
+      namespace: pv.spec.claimRef?.namespace ?? "",
+      claim: pv.spec.claimRef?.name ?? pv.metadata.name,
+      path: pv.spec.local?.path ?? pv.spec.hostPath?.path ?? "",
+      capacity: parseMem(pv.spec.capacity?.storage ?? ""),
+      bytes: null,
+    }))
+    .filter((v: Volume) => v.path);
 }
 
 export function parseImages(listing: string, usedNames: Set<string>, usedDigests: Set<string>): Image[] {
@@ -34,6 +51,29 @@ export function parseImages(listing: string, usedNames: Set<string>, usedDigests
   for (const image of byDigest.values()) image.used ||= image.refs.some((r) => usedDigests.has(r) || usedNames.has(bare(r)) || /(^|\/)pause:/.test(r));
   return [...byDigest.values()].sort((a, b) => Number(a.used) - Number(b.used) || b.bytes - a.bytes);
 }
+
+export function parseDu(output: string, volumes: string[]): { sizes: Map<string, number>; folders: Folder[] } {
+  const sizes = new Map(
+    output
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => l.split("\t").reverse() as [string, string])
+      .map(([path, bytes]) => [path, Number(bytes)]),
+  );
+  const listed = new Map<string, number>();
+  for (const [path, bytes] of sizes) if (path !== "/") listed.set(dirname(path), (listed.get(dirname(path)) ?? 0) + bytes);
+  const folders = [...sizes]
+    .filter(([path]) => !volumes.some((v) => path === v || path.startsWith(`${v}/`)))
+    .map(([path, bytes]): Folder => (listed.has(path) ? { path, bytes: bytes - listed.get(path)!, own: true } : { path, bytes }))
+    .filter((f) => f.bytes > 0)
+    .sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
+  return { sizes, folders };
+}
+
+export const parseUpdates = (aptSimulation: string) => {
+  const upgraded = aptSimulation.match(/^(\d+) upgraded,/m);
+  return upgraded ? Number(upgraded[1]) : null;
+};
 
 async function images(): Promise<Image[]> {
   const usedNames = new Set<string>();
@@ -55,29 +95,42 @@ async function images(): Promise<Image[]> {
   return parseImages(await host([...config.hostCtr, "images", "ls"]), usedNames, usedDigests);
 }
 
-async function volumes(): Promise<Volume[]> {
-  const list: Volume[] = ((await k8sGet("/api/v1/persistentvolumes"))?.items ?? [])
-    .map((pv: any) => ({
-      namespace: pv.spec.claimRef?.namespace ?? "",
-      claim: pv.spec.claimRef?.name ?? pv.metadata.name,
-      path: pv.spec.local?.path ?? pv.spec.hostPath?.path ?? "",
-      capacity: parseMem(pv.spec.capacity?.storage ?? ""),
-      bytes: null,
-    }))
-    .filter((v: Volume) => v.path);
-  if (!list.length) return list;
-  const sizes = new Map((await host(["nice", "-n", "19", "du", "-sxB1", ...list.map((v) => v.path)])).split("\n").map((l) => l.split("\t").reverse() as [string, string]));
-  for (const v of list) v.bytes = sizes.has(v.path) ? Number(sizes.get(v.path)) : null;
-  return list.sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));
+async function backups(sizes: Map<string, number>): Promise<DiskReport["backups"]> {
+  if (!config.backupCronJob) return null;
+  const [namespace, name] = config.backupCronJob.split("/");
+  const [cronJob, listing] = await Promise.all([k8sGet(`/apis/batch/v1/namespaces/${namespace}/cronjobs/${name}`), host(["ls", "-1", config.backupDir])]);
+  const snapshots = listing.split("\n").filter(Boolean).sort();
+  return {
+    cronJob: config.backupCronJob,
+    schedule: cronJob?.spec?.schedule ?? null,
+    suspended: cronJob?.spec?.suspend ?? false,
+    lastRun: cronJob?.status?.lastScheduleTime ?? null,
+    lastSuccess: cronJob?.status?.lastSuccessfulTime ?? null,
+    snapshots: snapshots.length,
+    newest: snapshots.at(-1) ?? null,
+    bytes: sizes.get(config.backupDir) ?? null,
+  };
 }
 
-let report: Pick<DiskReport, "scannedAt" | "volumes" | "images" | "error"> = { scannedAt: 0, volumes: [], images: [] };
+async function measure(): Promise<Pick<DiskReport, "volumes" | "folders" | "backups">> {
+  const volumes = await volumePaths();
+  const levels = Math.max(3, depth(config.backupDir), ...volumes.map((v) => depth(v.path)));
+  const { sizes, folders } = parseDu(
+    await host(["nice", "-n", "19", "ionice", "-c", "3", "du", "-xB1", "-d", String(levels), "/"]),
+    volumes.map((v) => v.path),
+  );
+  for (const v of volumes) v.bytes = sizes.get(v.path) ?? null;
+  return { volumes: volumes.sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)), folders: folders.slice(0, 25), backups: await backups(sizes) };
+}
+
+const EMPTY = { scannedAt: 0, volumes: [], folders: [], images: [], backups: null };
+let report: Omit<DiskReport, "available" | "scanning"> = EMPTY;
 let scanning: Promise<void> | null = null;
 
 function scan() {
-  scanning ??= Promise.all([volumes(), images()])
-    .then(([v, i]) => void (report = { scannedAt: Date.now(), volumes: v, images: i }))
-    .catch((e) => void (report = { scannedAt: Date.now(), volumes: [], images: [], error: (e as Error).message }))
+  scanning ??= Promise.all([measure(), images()])
+    .then(([measured, i]) => void (report = { scannedAt: Date.now(), ...measured, images: i }))
+    .catch((e) => void (report = { ...EMPTY, scannedAt: Date.now(), error: (e as Error).message }))
     .finally(() => (scanning = null));
   return scanning;
 }
@@ -97,6 +150,12 @@ export const disk = {
     setInterval(scan, config.diskScanInterval);
   },
 };
+
+export const machine = memo(config.machineCacheTTL, async (): Promise<Machine | null> => {
+  if (!config.hostAccess) return null;
+  const [simulation, packages] = await Promise.all([host(["apt-get", "-s", "upgrade"]), readFile(`${HOST_ROOT}/var/run/reboot-required.pkgs`, "utf-8").catch(() => "")]);
+  return { updates: parseUpdates(simulation), rebootRequired: existsSync(`${HOST_ROOT}/var/run/reboot-required`), rebootPackages: [...new Set(packages.split("\n").filter(Boolean))] };
+});
 
 export async function nodeShell() {
   const namespace = (await readFile(`${dirname(config.k8sTokenPath)}/namespace`, "utf-8")).trim();

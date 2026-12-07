@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseFail2ban } from "./security";
+import { parseAuthLog, parseBans, parseFail2ban } from "./security";
 
 const LOG = `2026-12-07 10:00:00,000 fail2ban.filter [1]: INFO [sshd] Found 1.1.1.1 - 2026-12-07 10:00:00
 2026-12-07 10:00:01,000 fail2ban.actions [1]: NOTICE [sshd] Ban 1.1.1.1
@@ -15,4 +15,18 @@ test("what fail2ban itself reports as banned replaces the log's guess and adds q
   const jails = parseFail2ban(LOG, "[{'sshd': ['3.3.3.3', '4.4.4.4']}, {'recidive': []}]");
   expect(jails.sshd).toMatchObject({ banned: 2, bannedIPs: ["3.3.3.3", "4.4.4.4"], totalBanned: 1 });
   expect(jails.recidive).toMatchObject({ banned: 0, probes: 0 });
+});
+
+test("accepted sign-ins are grouped by address and key, newest first", () => {
+  const log = `2026-12-07T10:00:00.000+00:00 host sshd[1]: Accepted publickey for root from 9.9.9.9 port 1 ssh2: ED25519 SHA256:abc
+2026-12-07T11:00:00.000+00:00 host sshd[2]: Accepted publickey for root from 9.9.9.9 port 2 ssh2: ED25519 SHA256:abc
+2026-12-07T12:00:00.000+00:00 host sshd[3]: Invalid user admin from 8.8.8.8 port 3
+`;
+  const parsed = parseAuthLog(log);
+  expect(parsed.signIns).toEqual([{ ip: "9.9.9.9", user: "root", method: "publickey", key: "ED25519 SHA256:abc", count: 2, last: "2026-12-07T11:00:00.000+00:00" }]);
+  expect(parsed.invalidUsers).toBe(1);
+});
+
+test("ban times come from fail2ban's own listing", () => {
+  expect(parseBans("1.1.1.1 \t2026-12-07 23:55:29 + 3600 = 2026-12-08 00:55:29\n")).toEqual([{ ip: "1.1.1.1", until: "2026-12-08 00:55:29" }]);
 });

@@ -6,7 +6,7 @@ import type { NginxStats, NginxAttack } from "../src/lib/types";
 
 const fetchLog = memo(config.nginxCacheTTL, async () => {
   const pods = await k8s.podsByLabel(config.nginxNamespace, config.nginxLabel);
-  if (!pods.length) return { records: [] as any[], wafBlocks: 0 };
+  if (!pods.length) return { records: [] as any[], wafBlocks: 0, blocks: parseBlocks([]) };
   const raw = await k8s.podLogs(config.nginxNamespace, pods[0], undefined, config.nginxLogLines);
   const records: any[] = [];
   for (const line of raw) {
@@ -17,8 +17,21 @@ const fetchLog = memo(config.nginxCacheTTL, async () => {
     } catch {}
   }
   const wafBlocks = raw.filter((l) => l.includes("ModSecurity") && l.includes("Access denied")).length;
-  return { records, wafBlocks };
+  return { records, wafBlocks, blocks: parseBlocks(raw) };
 });
+
+export function parseBlocks(lines: string[]) {
+  const blocks = new Map<string, NonNullable<NginxAttack["rules"]>>();
+  for (const line of lines) {
+    if (!line.startsWith('{"transaction":')) continue;
+    const t = JSON.parse(line).transaction;
+    blocks.set(
+      `${t.client_ip}|${Date.parse(`${t.time_stamp} UTC`) / 1000}`,
+      t.messages.map((m: any) => ({ id: m.details.ruleId, message: m.message, data: m.details.data })),
+    );
+  }
+  return blocks;
+}
 
 function aggregate(records: any[], wafBlocks: number): NginxStats {
   const byStatus: Record<string, number> = {};
@@ -77,10 +90,14 @@ export const nginx = {
   },
 
   async attacks(limit = 100): Promise<{ attacks: NginxAttack[]; attackCount: number }> {
-    const { records } = await fetchLog();
+    const { records, blocks } = await fetchLog();
+    const rules = (j: any) => {
+      const second = Math.floor(Date.parse(j.time) / 1000);
+      return [second, second - 1, second + 1].map((s) => blocks.get(`${j.remote}|${s}`)).find(Boolean);
+    };
     const attacks = records
       .filter((j) => j.status >= 400)
-      .map((j) => ({ time: j.time, ip: j.remote, method: j.method, uri: j.uri, status: j.status, host: j.host, ua: j.ua }))
+      .map((j) => ({ time: j.time, ip: j.remote, method: j.method, uri: j.uri, status: j.status, host: j.host, ua: j.ua, rules: rules(j) }))
       .slice(-limit);
     return { attacks, attackCount: attacks.length };
   },

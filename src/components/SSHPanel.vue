@@ -3,6 +3,7 @@ import { onMounted } from "vue";
 import { sshAttacks, loadSSH } from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
 import ExpandableList from "./ExpandableList.vue";
+import Ip from "./Ip.vue";
 
 onMounted(loadSSH);
 </script>
@@ -22,7 +23,7 @@ onMounted(loadSSH);
         <ExpandableList :items="sshAttacks.topIPs" :limit="5">
           <template #default="{ item: [ip, count] }">
             <span class="text-zinc-500"
-              >{{ ip }} <span class="text-red-400">{{ count }}</span></span
+              ><Ip :ip="ip" /> <span class="text-red-400">{{ count }}</span></span
             >
           </template>
         </ExpandableList>
@@ -39,6 +40,30 @@ onMounted(loadSSH);
       </div>
     </div>
 
+    <div v-if="sshAttacks.signIns.length" class="card overflow-x-auto">
+      <div class="text-zinc-500 mb-1">ACCEPTED SIGN-INS ({{ sshAttacks.signIns.length }})</div>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>LAST</th>
+            <th>ADDRESS</th>
+            <th>USER</th>
+            <th>KEY</th>
+            <th class="text-right">TIMES</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="s in sshAttacks.signIns" :key="s.ip + s.user + s.key" class="row-hover">
+            <td class="text-zinc-600 whitespace-nowrap" :title="s.last">{{ timeAgo(s.last) }}</td>
+            <td class="text-emerald-400"><Ip :ip="s.ip" /></td>
+            <td class="text-zinc-300">{{ s.user }}</td>
+            <td class="text-zinc-500">{{ s.key || s.method }}</td>
+            <td class="text-right text-zinc-400">{{ s.count }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div v-if="sshAttacks.recent?.length" class="overflow-x-auto">
       <table class="data">
         <thead>
@@ -52,7 +77,7 @@ onMounted(loadSSH);
         <tbody>
           <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover">
             <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
-            <td class="text-zinc-400">{{ a.ip }}</td>
+            <td class="text-zinc-400"><Ip :ip="a.ip" /></td>
             <td :class="a.user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ a.user }}</td>
             <td class="text-zinc-500">{{ a.type }}</td>
           </tr>

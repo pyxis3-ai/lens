@@ -7,7 +7,9 @@ import { store } from "./db";
 import { addClient, removeClient, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
 import { startExec, execMessage, stopExec } from "./exec";
 import { llm } from "./llm";
-import { disk, nodeShell } from "./host";
+import { isIP } from "net";
+import { disk, machine, nodeShell } from "./host";
+import { locate } from "./geo";
 
 function clampInt(val: string | null, fallback: number, min: number, max: number): number {
   const n = parseInt(val || String(fallback));
@@ -17,6 +19,7 @@ function clampInt(val: string | null, fallback: number, min: number, max: number
 const GET_ROUTES: Record<string, () => unknown> = {
   "/api/health": () => ({ status: "ok" }),
   "/api/disk": () => disk.report(),
+  "/api/machine": () => machine(),
   "/api/pvcs": () => k8s.pvcs(),
   "/api/deployments": () => k8s.deployments(),
   "/api/statefulsets": () => k8s.statefulsets(),
@@ -34,6 +37,8 @@ const GET_ROUTES: Record<string, () => unknown> = {
   "/api/security/stats": () => store.getAttackStats(),
   "/api/alerts/thresholds": () => getThresholds(),
 };
+
+const JAIL = /^[\w-]+$/;
 
 const DESCRIBE_KINDS: Record<string, [string, string]> = {
   pod: ["", "pods"],
@@ -91,6 +96,8 @@ const server = Bun.serve({
       if (path === "/api/events") return Response.json(await k8s.events(clampInt(q.get("limit"), 50, 1, 200)));
       if (path === "/api/security/nginx") return Response.json(await nginx.attacks(clampInt(q.get("lines"), 100, 1, 500)));
       if (path === "/api/llm") return Response.json(await llm.endpoints(q.get("force") === "1"));
+      if (path === "/api/history") return Response.json(store.metricsHistory(clampInt(q.get("hours"), 24, 1, 24 * config.retentionDays)));
+      if (path === "/api/security/bans" && config.hostAccess) return JAIL.test(q.get("jail") || "") ? Response.json(await security.bans(q.get("jail")!)) : Response.json([], { status: 400 });
       if (path === "/api/steal") return Response.json(store.stealHistory(clampInt(q.get("hours"), 24, 1, 24 * config.retentionDays)));
       if (path === "/api/describe") {
         const kind = DESCRIBE_KINDS[q.get("kind") || ""];
@@ -122,6 +129,8 @@ const server = Bun.serve({
         if (isNaN(r) || r < 0 || r > config.maxReplicas) return bad(`replicas must be 0-${config.maxReplicas}`);
         return Response.json(await k8s.scaleDeployment(namespace, name, r));
       }
+      if (path === "/api/geo") return Array.isArray(body.ips) ? Response.json(await locate(body.ips.slice(0, 1000))) : bad();
+      if (path === "/api/security/unban" && config.hostAccess) return JAIL.test(body.jail) && isIP(body.ip) ? Response.json(await security.unban(body.jail, body.ip)) : bad();
       if (path === "/api/disk/scan" && config.hostAccess) return Response.json({ ok: true, started: disk.scan() });
       if (path === "/api/disk/prune" && config.hostAccess) return Response.json(await disk.prune());
       if (path === "/api/alerts/ack") return hasId ? Response.json(acknowledgeAlert(id)) : bad();

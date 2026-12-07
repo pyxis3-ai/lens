@@ -31,6 +31,49 @@ export function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fai
   );
 }
 
+export const parseBans = (listing: string) => [...listing.matchAll(/^(\S+)\s.*= (.+)$/gm)].map(([, ip, until]) => ({ ip, until }));
+
+export function parseAuthLog(log: string) {
+  const attacks: { time: string; ip: string; user: string; type: string }[] = [];
+  const ipCounts: Record<string, number> = {};
+  const userCounts: Record<string, number> = {};
+  const signIns = new Map<string, { ip: string; user: string; method: string; key: string; count: number; last: string }>();
+  for (const line of log.split("\n")) {
+    const accepted = line.match(/^(\S+)\s.*Accepted (\S+) for (\S+) from (\S+) port \d+ ssh2(?:: (.+))?/);
+    if (accepted) {
+      const [, last, method, user, ip, key = ""] = accepted;
+      const id = `${ip} ${user} ${key}`;
+      const count = (signIns.get(id)?.count ?? 0) + 1;
+      signIns.delete(id);
+      signIns.set(id, { ip, user, method, key, count, last });
+      continue;
+    }
+    const m =
+      line.match(/^(\S+)\s.*(Invalid user) (\S+) from (\S+)/) ??
+      line.match(/^(\S+)\s.*(Failed password) for (?:invalid user )?(\S+) from (\S+)/) ??
+      line.match(/^(\S+)\s.*(Disconnected from authenticating user) (\S+) (\S+)/);
+    if (!m) continue;
+    const type = { "Invalid user": "invalid-user", "Failed password": "failed-password", "Disconnected from authenticating user": "disconnect-probe" }[m[2]]!;
+    attacks.push({ time: m[1], ip: m[4], user: m[3], type });
+    bump(ipCounts, m[4]);
+    if (type !== "disconnect-probe") bump(userCounts, m[3]);
+  }
+  const count = (type: string) => attacks.filter((a) => a.type === type).length;
+  return {
+    total: attacks.length,
+    invalidUsers: count("invalid-user"),
+    failedPasswords: count("failed-password"),
+    probes: count("disconnect-probe"),
+    recent: attacks
+      .filter((a) => a.type !== "disconnect-probe")
+      .slice(-50)
+      .reverse(),
+    topIPs: topN(ipCounts, 10),
+    topUsers: topN(userCounts, 10),
+    signIns: [...signIns.values()].reverse(),
+  };
+}
+
 export const security = {
   async summary() {
     const f2b = await this.fail2ban();
@@ -51,57 +94,18 @@ export const security = {
 
   async sshAttacks() {
     try {
-      const content = await readFile(config.authLog, "utf-8");
-      const lines = content.split("\n").slice(-3000);
-
-      const attacks: { time: string; ip: string; user: string; type: string }[] = [];
-      const ipCounts: Record<string, number> = {};
-      const userCounts: Record<string, number> = {};
-
-      for (const line of lines) {
-        let m = line.match(/^(\S+)\s.*Invalid user (\S+) from (\S+)/);
-        if (m) {
-          attacks.push({ time: m[1], ip: m[3], user: m[2], type: "invalid-user" });
-          bump(ipCounts, m[3]);
-          bump(userCounts, m[2]);
-          continue;
-        }
-        m = line.match(/^(\S+)\s.*Failed password for (?:invalid user )?(\S+) from (\S+)/);
-        if (m) {
-          attacks.push({ time: m[1], ip: m[3], user: m[2], type: "failed-password" });
-          bump(ipCounts, m[3]);
-          bump(userCounts, m[2]);
-          continue;
-        }
-        m = line.match(/^(\S+)\s.*Disconnected from authenticating user (\S+) (\S+)/);
-        if (m) {
-          attacks.push({ time: m[1], ip: m[3], user: m[2], type: "disconnect-probe" });
-          bump(ipCounts, m[3]);
-        }
-      }
-
-      const topIPs = topN(ipCounts, 10);
-      const topUsers = topN(userCounts, 10);
-
-      const invalidUsers = attacks.filter((a) => a.type === "invalid-user").length;
-      const failedPasswords = attacks.filter((a) => a.type === "failed-password").length;
-      const probes = attacks.filter((a) => a.type === "disconnect-probe").length;
-
-      return {
-        total: attacks.length,
-        invalidUsers,
-        failedPasswords,
-        probes,
-        recent: attacks
-          .filter((a) => a.type !== "disconnect-probe")
-          .slice(-50)
-          .reverse(),
-        topIPs,
-        topUsers,
-      };
+      return parseAuthLog(await readFile(config.authLog, "utf-8"));
     } catch (e) {
       console.error("[security] Failed to read SSH log:", (e as Error).message);
-      return { total: 0, recent: [], topIPs: [], topUsers: [] };
+      return parseAuthLog("");
     }
+  },
+
+  async bans(jail: string) {
+    return parseBans(await host(["fail2ban-client", "get", jail, "banip", "--with-time"]));
+  },
+
+  async unban(jail: string, ip: string) {
+    return { ok: (await host(["fail2ban-client", "set", jail, "unbanip", ip])).trim() === "1" };
   },
 };

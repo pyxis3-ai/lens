@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { config } from "./config";
-import type { Steal, StealHistory } from "../src/lib/types";
+import type { History, Steal } from "../src/lib/types";
 
 interface ThresholdRow {
   id: string;
@@ -31,6 +31,16 @@ db.exec(`
     longest REAL NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_steal_ts ON steal(ts);
+  CREATE TABLE IF NOT EXISTS metrics (
+    ts INTEGER NOT NULL,
+    cpu REAL NOT NULL,
+    memory REAL NOT NULL,
+    disk REAL NOT NULL,
+    load REAL NOT NULL,
+    rx REAL NOT NULL,
+    tx REAL NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_metrics_ts ON metrics(ts);
 `);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -39,7 +49,14 @@ setInterval(() => {
   const cutoff = nowSec() - config.retentionDays * 86400;
   db.run("DELETE FROM attacks WHERE ts < ?", [cutoff]);
   db.run("DELETE FROM steal WHERE ts < ?", [cutoff]);
+  db.run("DELETE FROM metrics WHERE ts < ?", [cutoff]);
 }, config.cleanupInterval);
+
+function history(table: string, columns: string, hours: number): History {
+  const bucket = Math.max(60, Math.round((hours * 3600) / 144));
+  const points = db.query(`SELECT (ts / ?1) * ?1 AS ts, ${columns} FROM ${table} WHERE ts > ?2 GROUP BY ts / ?1 ORDER BY ts`).all(bucket, nowSec() - hours * 3600) as History["points"];
+  return { hours, bucket, points };
+}
 
 export const store = {
   saveAttack(a: { ip: string; uri: string }) {
@@ -55,13 +72,14 @@ export const store = {
     return r.samples ? r : null;
   },
 
-  stealHistory(hours: number): StealHistory {
-    const bucket = Math.max(60, Math.round((hours * 3600) / 144));
-    const points = db
-      .query("SELECT (ts / ?1) * ?1 AS ts, ROUND(AVG(percent), 1) AS percent, ROUND(MAX(longest), 1) AS longestMs FROM steal WHERE ts > ?2 GROUP BY ts / ?1 ORDER BY ts")
-      .all(bucket, nowSec() - hours * 3600) as StealHistory["points"];
-    return { hours, bucket, points };
+  stealHistory: (hours: number) => history("steal", "ROUND(AVG(percent), 1) AS percent, ROUND(MAX(longest), 1) AS longestMs", hours),
+
+  saveMetrics(m: { cpu: number; memory: number; disk: number; load: number; rx: number; tx: number }) {
+    db.run("INSERT INTO metrics (ts, cpu, memory, disk, load, rx, tx) VALUES (?, ?, ?, ?, ?, ?, ?)", [nowSec(), m.cpu, m.memory, m.disk, m.load, m.rx, m.tx]);
   },
+
+  metricsHistory: (hours: number) =>
+    history("metrics", "ROUND(AVG(cpu), 1) AS cpu, ROUND(AVG(memory), 1) AS memory, ROUND(AVG(disk), 1) AS disk, ROUND(AVG(load), 2) AS load, ROUND(AVG(rx)) AS rx, ROUND(AVG(tx)) AS tx", hours),
 
   getThresholds(): Record<string, { warn: number; crit: number }> {
     const rows = db.query("SELECT id, warn, crit FROM alert_thresholds").all() as ThresholdRow[];

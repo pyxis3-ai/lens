@@ -1,7 +1,20 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { nodes, pods, system } from "../lib/ws";
+import { computed, onMounted } from "vue";
+import { loadMachine, machine, nodes, pods, system } from "../lib/ws";
+import HistoryPanel from "./HistoryPanel.vue";
 import { barColor, cpuMillis, formatBytes, formatRate, formatUptime, timeAgo } from "../lib/formatters";
+
+onMounted(loadMachine);
+
+const percent = (n: number) => `${n}%`;
+const HISTORY = [
+  { key: "cpu", label: "CPU", format: percent },
+  { key: "memory", label: "memory", format: percent },
+  { key: "load", label: "load", format: String },
+  { key: "disk", label: "disk", format: percent },
+  { key: "rx", label: "network in", format: formatRate },
+  { key: "tx", label: "network out", format: formatRate },
+];
 
 const facts = computed(() => {
   const s = system.value;
@@ -33,6 +46,12 @@ const facts = computed(() => {
       rows: [
         ["uptime", formatUptime(s.uptime)],
         ["processes", s.processes],
+        ...(machine.value
+          ? [
+              ["updates waiting", machine.value.updates ?? "unknown"],
+              ["reboot needed", machine.value.rebootRequired ? `yes${machine.value.rebootPackages.length ? `, for ${machine.value.rebootPackages.join(", ")}` : ""}` : "no"],
+            ]
+          : []),
       ],
     },
   ];
@@ -97,5 +116,6 @@ const consumers = computed(() => [
         <div v-if="!group.rows.length" class="text-zinc-600">no usage figures</div>
       </div>
     </div>
+    <HistoryPanel class="card" url="/api/history" title="HISTORY" hint="one-minute averages" :series="HISTORY" />
   </div>
 </template>

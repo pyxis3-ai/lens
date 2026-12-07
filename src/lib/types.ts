@@ -3,10 +3,20 @@ export interface Steal {
   longestMs: number;
   samples: number;
 }
-export interface StealHistory {
+export interface History {
   hours: number;
   bucket: number;
-  points: { ts: number; percent: number; longestMs: number }[];
+  points: ({ ts: number } & Record<string, number>)[];
+}
+export interface Geo {
+  country: string;
+  place: string;
+  network: string;
+}
+export interface Machine {
+  updates: number | null;
+  rebootRequired: boolean;
+  rebootPackages: string[];
 }
 
 export interface DiskReport {
@@ -14,7 +24,9 @@ export interface DiskReport {
   scanning: boolean;
   scannedAt: number;
   volumes: { namespace: string; claim: string; path: string; capacity: number; bytes: number | null }[];
+  folders: { path: string; bytes: number; own?: boolean }[];
   images: { digest: string; names: string[]; refs: string[]; bytes: number; used: boolean }[];
+  backups: { cronJob: string; schedule: string | null; suspended: boolean; lastRun: string | null; lastSuccess: string | null; snapshots: number; newest: string | null; bytes: number | null } | null;
   error?: string;
 }
 
@@ -98,6 +110,7 @@ export interface NginxAttack {
   status: number;
   host: string;
   ua: string;
+  rules?: { id: string; message: string; data: string }[];
 }
 export interface ServiceHealth {
   name: string;

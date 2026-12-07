@@ -6,6 +6,7 @@ import { security } from "./security";
 import { health } from "./health";
 import { nginx } from "./nginx";
 import { store } from "./db";
+import { disk, machine } from "./host";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
@@ -213,9 +214,38 @@ function loop(interval: number, fn: () => Promise<unknown>, label: string) {
 }
 
 let lastAttackTs = 0;
+let minute: SystemMetrics[] = [];
+
+async function evaluateHost() {
+  const backups = disk.report().backups;
+  if (backups?.suspended) fire("backup-suspended", "warning", `Backups are switched off: ${backups.cronJob} is suspended${backups.lastRun ? `, last run ${backups.lastRun.slice(0, 10)}` : ""}`);
+  else resolve("backup-suspended");
+  const m = await machine();
+  if (m?.rebootRequired) fire("reboot-required", "warning", "The server needs a reboot to finish its updates");
+  else resolve("reboot-required");
+}
 
 export function startMonitoring() {
-  loop(config.systemInterval, async () => broadcast("system", await metrics.system()), "system");
+  loop(
+    config.systemInterval,
+    async () => {
+      const system = await metrics.system();
+      broadcast("system", system);
+      minute.push(system);
+      if (minute.length * config.systemInterval < 60_000) return;
+      const mean = (of: (s: SystemMetrics) => number) => minute.reduce((sum, s) => sum + of(s), 0) / minute.length;
+      store.saveMetrics({
+        cpu: mean((s) => s.cpu.percent),
+        memory: mean((s) => s.memory.percent),
+        disk: mean((s) => s.disk.percent),
+        load: mean((s) => s.cpu.load1),
+        rx: mean((s) => s.network.rxRate),
+        tx: mean((s) => s.network.txRate),
+      });
+      minute = [];
+    },
+    "system",
+  );
 
   loop(
     config.podsInterval,
@@ -224,6 +254,7 @@ export function startMonitoring() {
       broadcast("pods", pods);
       broadcast("security", sec);
       evaluateAlerts(sys, pods);
+      await evaluateHost();
       broadcast("alerts", getActiveAlerts());
     },
     "pods",

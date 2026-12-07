@@ -7,6 +7,19 @@ import { barColor, formatBytes, timeAgo } from "../lib/formatters";
 const sum = (items: { bytes: number | null }[]) => items.reduce((s, i) => s + (i.bytes ?? 0), 0);
 const volumeBytes = computed(() => sum(diskReport.value?.volumes ?? []));
 const unused = computed(() => (diskReport.value?.images ?? []).filter((i) => !i.used));
+const ago = (time: string | null) => (time ? `${timeAgo(time)} ago` : "never");
+const backupRows = computed(() => {
+  const b = diskReport.value!.backups!;
+  return [
+    ["schedule", b.schedule ? `${b.schedule} (${b.cronJob})` : `${b.cronJob} not found`, !b.schedule],
+    ["state", b.suspended ? "switched off (suspended)" : "on", b.suspended],
+    ["last run", ago(b.lastRun), !b.lastRun],
+    ["last successful run", ago(b.lastSuccess), !b.lastSuccess],
+    ["snapshots kept", b.snapshots, !b.snapshots],
+    ["newest snapshot", b.newest ?? "none", !b.newest],
+    ["size", b.bytes === null ? "-" : formatBytes(b.bytes), false],
+  ] as const;
+});
 const label = (image: { names: string[]; refs: string[] }) => image.names.join(", ") || image.refs[0].replace(/^docker\.io\/(library\/)?/, "").replace(/@?sha256:(.{12}).*/, " (untagged, $1)");
 
 async function rescan() {
@@ -102,6 +115,31 @@ onUnmounted(() => clearInterval(timer));
             </tr>
           </tbody>
         </table>
+      </div>
+      <div class="card overflow-x-auto">
+        <div class="flex items-center gap-3 mb-1">
+          <span class="text-zinc-500">BIGGEST FOLDERS OUTSIDE THE VOLUMES</span>
+        </div>
+        <table class="data">
+          <thead>
+            <tr>
+              <th>FOLDER</th>
+              <th class="text-right">SIZE</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="f in diskReport.folders" :key="f.path + f.own" class="row-hover">
+              <td class="text-zinc-300">{{ f.path }}<span v-if="f.own" class="text-zinc-600 ml-1.5">files and smaller folders directly inside</span></td>
+              <td class="text-right text-zinc-300">{{ formatBytes(f.bytes) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="diskReport.backups" class="card">
+        <div class="text-zinc-500 mb-1">BACKUPS</div>
+        <div v-for="[name, value, warn] in backupRows" :key="name" class="kv">
+          <span>{{ name }}</span><span :class="warn && '!text-amber-400'">{{ value }}</span>
+        </div>
       </div>
     </div>
   </div>
