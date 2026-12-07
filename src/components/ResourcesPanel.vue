@@ -1,7 +1,26 @@
 <script setup lang="ts">
-import { RefreshCw, ArrowUpDown, RotateCw } from "@lucide/vue";
+import { RefreshCw, ArrowUpDown, RotateCw, Keyboard } from "@lucide/vue";
 import { ref, computed } from "vue";
-import { pods, deployments, statefulsets, pvcs, ingresses, k8sServices, daemonsets, replicasets, cronjobs, jobs, configmaps, secrets, loadResources, shown, llmEndpoints, postJson } from "../lib/ws";
+import {
+  pods,
+  deployments,
+  statefulsets,
+  pvcs,
+  ingresses,
+  k8sServices,
+  daemonsets,
+  replicasets,
+  cronjobs,
+  jobs,
+  configmaps,
+  secrets,
+  loadResources,
+  shown,
+  namespaceFilter,
+  searchFilter,
+  llmEndpoints,
+  postJson,
+} from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
 import type { ResourceCol } from "../lib/types";
 import PodsPanel from "./PodsPanel.vue";
@@ -141,7 +160,11 @@ function cycleTab(dir: number) {
 }
 const RESOURCE_TYPES: ResourceType[] = ["llm", "pods", "deploy", "sts", "ds", "rs", "svc", "cm", "sec", "pvc", "ing", "cj", "job"];
 
-defineExpose({ cycleTab });
+const searchEl = ref<HTMLInputElement | null>(null);
+const allNamespaces = computed(() => [...new Set(pods.value.map((p) => p.namespace))].sort());
+const podIssues = computed(() => filtered.value.pods.filter((p) => p.status !== "Running" || !p.ready || p.restarts > 0).length);
+
+defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
 
 const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (filtered.value as any)[t].length);
 </script>
@@ -156,9 +179,26 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
         :class="active === t ? 'bg-zinc-700 text-zinc-200' : 'text-zinc-500 hover:bg-zinc-800'"
         class="px-1.5 py-0.5 text-xs rounded transition-colors"
       >
-        {{ t }}<span class="text-zinc-600 ml-0.5">{{ count(t) }}</span>
+        {{ t }}<span class="text-zinc-600 ml-0.5">{{ count(t) }}</span
+        ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
       </button>
-      <button @click="loadResources" class="text-xs text-zinc-600 hover:text-zinc-400 ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
+      <select v-model="namespaceFilter" class="bg-zinc-800 border border-zinc-700 text-zinc-400 text-xs rounded px-1.5 py-0.5 ml-auto max-w-28" title="Namespace">
+        <option value="">all ns</option>
+        <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
+      </select>
+      <input
+        ref="searchEl"
+        v-model="searchFilter"
+        type="search"
+        placeholder="Search name or namespace"
+        title="Filters every list (⌘K or /)"
+        class="bg-zinc-800 border border-zinc-700 text-zinc-300 placeholder-zinc-600 text-xs rounded px-1.5 py-0.5 w-28 sm:w-56 outline-none focus:border-emerald-600"
+        @keydown.escape="searchEl?.blur()"
+      />
+      <span class="text-zinc-600" title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs and shell · x containers · r refresh · ` bottom panel"
+        ><Keyboard :size="14"
+      /></span>
+      <button @click="loadResources" class="text-xs text-zinc-600 hover:text-zinc-400" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
     <LLMPanel v-if="active === 'llm'" />
