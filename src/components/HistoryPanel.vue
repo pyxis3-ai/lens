@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { getJson } from "../lib/ws";
+import { load } from "../lib/ui";
+import Failed from "./Failed.vue";
 import type { History } from "../lib/types";
 
 type Series = { key: string; label: string; format: (n: number) => string; lines?: { v: number; label: string; cls: string }[] };
@@ -13,7 +15,8 @@ const H = 56;
 const range = ref<keyof typeof RANGES>("24h");
 const hover = ref<number | null>(null);
 const history = ref<History | null>(null);
-watch(range, async (r) => (history.value = await getJson(`${props.url}?hours=${RANGES[r]}`)), { immediate: true });
+const what = computed(() => `the ${props.title.toLowerCase()} charts`);
+watch(range, (r) => load(what.value, async () => (history.value = await getJson(`${props.url}?hours=${RANGES[r]}`))), { immediate: true });
 
 const cols = computed(() => {
   const h = history.value;
@@ -54,6 +57,7 @@ const readout = computed(() => {
         <button v-for="(_, r) in RANGES" :key="r" class="tab" :class="{ 'tab-on': range === r }" @click="range = r">{{ r }}</button>
       </div>
     </div>
+    <Failed :of="[what]" />
     <div class="mb-1.5" :class="hover === null ? 'text-zinc-600' : 'text-zinc-300'">{{ readout }}</div>
     <div class="grid grid-cols-1 gap-x-6" :class="series.length > 2 && 'lg:grid-cols-2'">
       <div v-for="c in charts" :key="c.key" class="mb-1.5">

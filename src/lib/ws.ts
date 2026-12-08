@@ -1,4 +1,5 @@
 import { computed, reactive, ref, type Ref } from "vue";
+import { act, load } from "./ui";
 import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, DiskReport, Geo, Machine } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
@@ -46,10 +47,10 @@ export function locate(ip: string) {
   if (ip in geo) return;
   geo[ip] = null;
   if (!unlocated.length)
-    setTimeout(async () => {
+    setTimeout(() => {
       const ips = unlocated;
       unlocated = [];
-      Object.assign(geo, await (await postJson("/api/geo", { ips })).json());
+      load("where addresses are from", async () => Object.assign(geo, await postJson("/api/geo", { ips })));
     });
   unlocated.push(ip);
 }
@@ -61,7 +62,6 @@ export const nodes = ref<Node[]>([]);
 export const alertThresholds = ref<AlertThresholds>({});
 export const llmEndpoints = ref<LLMEndpoint[]>([]);
 export const llmLoading = ref(false);
-export const llmError = ref<string | null>(null);
 
 let ws: WebSocket | null = null;
 
@@ -88,102 +88,70 @@ export function connect() {
   };
 }
 
-export async function getJson(url: string) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${res.status}`);
-  return res.json();
+async function request(url: string, init?: RequestInit) {
+  const res = await fetch(url, init).catch(() => {
+    throw new Error("Lens is unreachable");
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body?.ok === false) throw new Error(body?.error || (res.ok ? "refused" : `Lens answered ${res.status}`));
+  return body;
 }
+export const getJson = (url: string) => request(url);
+export const postJson = (url: string, body: unknown) => request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export function postJson(url: string, body: unknown) {
-  return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-}
+const loadInto = (target: Ref<any>, url: string, what: string) => load(what, async () => (target.value = await getJson(url)));
 
-async function load(target: Ref<any>, url: string) {
-  try {
-    target.value = await getJson(url);
-  } catch (e) {
-    console.error(`[ws] ${url} failed:`, e);
-  }
-}
+export const loadSSH = () => loadInto(sshAttacks, "/api/security/ssh", "SSH sign-ins");
+export const loadThresholds = () => loadInto(alertThresholds, "/api/alerts/thresholds", "alert thresholds");
+export const loadDisk = () => loadInto(diskReport, "/api/disk", "disk");
+export const loadMachine = () => loadInto(machine, "/api/machine", "machine");
 
-export const loadSSH = () => load(sshAttacks, "/api/security/ssh");
-export const loadThresholds = () => load(alertThresholds, "/api/alerts/thresholds");
-export const loadDisk = () => load(diskReport, "/api/disk");
-export const loadMachine = () => load(machine, "/api/machine");
-
-export async function loadAttacks() {
-  try {
+export const loadAttacks = () =>
+  load("attacks", async () => {
     const [aRes, sRes] = await Promise.all([getJson("/api/security/nginx?lines=100"), getJson("/api/security/stats")]);
     attacks.value = aRes.attacks || [];
     attackStats.value = sRes;
-  } catch (e) {
-    console.error("[ws] loadAttacks failed:", e);
-  }
-}
+  });
 
-export async function loadEvents() {
-  try {
-    const [ev, cert] = await Promise.all([getJson("/api/events?limit=200"), getJson("/api/certificates")]);
-    events.value = ev;
-    certificates.value = cert;
-  } catch (e) {
-    console.error("[ws] loadEvents failed:", e);
-  }
-}
+export const loadEvents = () =>
+  load("events and certificates", async () => {
+    [events.value, certificates.value] = await Promise.all([getJson("/api/events?limit=200"), getJson("/api/certificates")]);
+  });
 
 const RESOURCE_SOURCES: [Ref<any[]>, string][] = [
-  [deployments, "/api/deployments"],
-  [statefulsets, "/api/statefulsets"],
-  [pvcs, "/api/pvcs"],
-  [ingresses, "/api/ingresses"],
-  [nodes, "/api/nodes"],
-  [k8sServices, "/api/services"],
-  [daemonsets, "/api/daemonsets"],
-  [replicasets, "/api/replicasets"],
-  [cronjobs, "/api/cronjobs"],
-  [jobs, "/api/jobs"],
-  [configmaps, "/api/configmaps"],
-  [secrets, "/api/secrets"],
+  [deployments, "deployments"],
+  [statefulsets, "statefulsets"],
+  [pvcs, "pvcs"],
+  [ingresses, "ingresses"],
+  [nodes, "nodes"],
+  [k8sServices, "services"],
+  [daemonsets, "daemonsets"],
+  [replicasets, "replicasets"],
+  [cronjobs, "cronjobs"],
+  [jobs, "jobs"],
+  [configmaps, "configmaps"],
+  [secrets, "secrets"],
 ];
+export const RESOURCE_NAMES = RESOURCE_SOURCES.map(([, name]) => name);
 
 export function loadResources() {
-  return Promise.all(RESOURCE_SOURCES.map(([target, url]) => load(target, url)));
+  return Promise.all(RESOURCE_SOURCES.map(([target, name]) => loadInto(target, `/api/${name}`, name)));
 }
 
 export async function loadLLM(force = false) {
   llmLoading.value = true;
-  llmError.value = null;
-  try {
-    llmEndpoints.value = await getJson(force ? "/api/llm?force=1" : "/api/llm");
-  } catch (e: any) {
-    llmError.value = e?.message || "scan failed";
-    console.error("[ws] loadLLM failed:", e);
-  } finally {
-    llmLoading.value = false;
-  }
+  await loadInto(llmEndpoints, force ? "/api/llm?force=1" : "/api/llm", "model endpoints");
+  llmLoading.value = false;
 }
 
-export async function ackAlert(id: string) {
-  try {
-    await postJson("/api/alerts/ack", { id });
-  } catch (e) {
-    console.error("[ws] ackAlert failed:", e);
-  }
-}
-
-export async function dismissAlert(id: string) {
-  try {
-    await postJson("/api/alerts/dismiss", { id });
-  } catch (e) {
-    console.error("[ws] dismissAlert failed:", e);
-  }
-}
-
-export async function saveThreshold(id: string, warn: number, crit: number) {
-  try {
-    await postJson("/api/alerts/thresholds", { id, warn, crit });
-    await loadThresholds();
-  } catch (e) {
-    console.error("[ws] saveThreshold failed:", e);
-  }
-}
+export const ackAlert = (id: string) => act("Acknowledging the alert", () => postJson("/api/alerts/ack", { id }), true);
+export const dismissAlert = (id: string) => act("Dismissing the alert", () => postJson("/api/alerts/dismiss", { id }), true);
+export const saveThreshold = (id: string, warn: number, crit: number) =>
+  act(
+    `Saving the ${id} thresholds`,
+    async () => {
+      await postJson("/api/alerts/thresholds", { id, warn, crit });
+      await loadThresholds();
+    },
+    true,
+  );

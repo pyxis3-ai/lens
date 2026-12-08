@@ -3,6 +3,8 @@ import { RefreshCw, Trash2 } from "@lucide/vue";
 import { computed, onMounted, onUnmounted } from "vue";
 import { diskReport, loadDisk, postJson, system } from "../lib/ws";
 import { barColor, formatBytes, timeAgo } from "../lib/formatters";
+import { act, approve, ui } from "../lib/ui";
+import Failed from "./Failed.vue";
 
 const sum = (items: { bytes: number | null }[]) => items.reduce((s, i) => s + (i.bytes ?? 0), 0);
 const volumeBytes = computed(() => sum(diskReport.value?.volumes ?? []));
@@ -23,15 +25,13 @@ const backupRows = computed(() => {
 const label = (image: { names: string[]; refs: string[] }) => image.names.join(", ") || image.refs[0].replace(/^docker\.io\/(library\/)?/, "").replace(/@?sha256:(.{12}).*/, " (untagged, $1)");
 
 async function rescan() {
-  await postJson("/api/disk/scan", {});
-  await loadDisk();
+  if (await act("Measuring the disk again", () => postJson("/api/disk/scan", {}), true)) await loadDisk();
 }
 
 async function removeUnused() {
   const list = unused.value.map((i) => `${formatBytes(i.bytes).padStart(9)}  ${label(i)}`).join("\n");
-  if (!confirm(`Remove ${unused.value.length} images that no pod, deployment, stateful set, daemon set, cron job or job uses (${formatBytes(sum(unused.value))})?\n\n${list}`)) return;
-  await postJson("/api/disk/prune", {});
-  await loadDisk();
+  if (!(await approve(`Remove ${unused.value.length} images that no pod, deployment, stateful set, daemon set, cron job or job uses (${formatBytes(sum(unused.value))})?`, list))) return;
+  if (await act("Removing unused images", () => postJson("/api/disk/prune", {}))) await loadDisk();
 }
 
 let timer: ReturnType<typeof setInterval>;
@@ -43,6 +43,7 @@ onUnmounted(() => clearInterval(timer));
 </script>
 
 <template>
+  <Failed :of="['disk']" />
   <div v-if="diskReport" class="space-y-2">
     <div class="card flex items-center gap-4 flex-wrap">
       <span class="text-zinc-500">DISK</span>
@@ -143,5 +144,5 @@ onUnmounted(() => clearInterval(timer));
       </div>
     </div>
   </div>
-  <div v-else class="text-zinc-600 animate-pulse">loading...</div>
+  <div v-else-if="!ui.failures.disk" class="text-zinc-600 animate-pulse">loading...</div>
 </template>

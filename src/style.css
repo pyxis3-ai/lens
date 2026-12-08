@@ -77,6 +77,9 @@ svg.lucide {
   table.data td {
     @apply px-2 py-0.5;
   }
+  table.data td:not([colspan]) {
+    @apply whitespace-nowrap;
+  }
   table.data tbody tr {
     @apply border-b border-zinc-800/30;
   }

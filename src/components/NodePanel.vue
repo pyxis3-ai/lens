@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { machine, nodes, pods, system } from "../lib/ws";
 import HistoryPanel from "./HistoryPanel.vue";
+import Failed from "./Failed.vue";
 import { barColor, cpuMillis, formatBytes, formatRate, formatUptime, timeAgo } from "../lib/formatters";
 
 const percent = (n: number) => `${n}%`;
@@ -76,6 +77,7 @@ const consumers = computed(() => [
 
 <template>
   <div class="space-y-2">
+    <Failed :of="['nodes', 'machine']" />
     <div v-for="n in nodes" :key="n.name" class="card flex items-center gap-3 flex-wrap">
       <span :class="n.status === 'Ready' ? 'text-emerald-400' : 'text-red-400'">{{ n.status === "Ready" ? "●" : "✕" }}</span>
       <span class="text-zinc-300">{{ n.name }}</span>

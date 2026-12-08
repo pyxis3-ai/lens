@@ -6,6 +6,7 @@ import SecurityPanel from "./SecurityPanel.vue";
 import NginxPanel from "./NginxPanel.vue";
 import AttackLog from "./AttackLog.vue";
 import SSHPanel from "./SSHPanel.vue";
+import Failed from "./Failed.vue";
 
 const VIEWS = ["fail2ban", "traffic", "attacks", "ssh"] as const;
 const view = ref<(typeof VIEWS)[number]>("fail2ban");
@@ -19,6 +20,7 @@ const view = ref<(typeof VIEWS)[number]>("fail2ban");
       </button>
       <button @click="(loadAttacks(), loadSSH())" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
+    <Failed :of="['attacks', 'SSH sign-ins', 'bans', 'where addresses are from']" />
     <SecurityPanel v-if="view === 'fail2ban'" :data="security" />
     <NginxPanel v-else-if="view === 'traffic'" :data="nginxStats" />
     <AttackLog v-else-if="view === 'attacks'" />

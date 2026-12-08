@@ -79,6 +79,8 @@ export function parseAuthLog(log: string) {
   };
 }
 
+const refused = (ok: boolean) => ({ ok, error: ok ? undefined : "fail2ban refused" });
+
 export const security = {
   async summary() {
     const f2b = await this.fail2ban();
@@ -113,12 +115,12 @@ export const security = {
   async ban(ip: string) {
     const ok = (await host(["fail2ban-client", "set", config.banJail, "banip", ip])).trim() === "1";
     await this.fail2ban(true);
-    return { ok };
+    return refused(ok);
   },
 
   async unban(jail: string, ip: string) {
     const ok = (await host(["fail2ban-client", "set", jail, "unbanip", ip])).trim() === "1";
     await this.fail2ban(true);
-    return { ok };
+    return refused(ok);
   },
 };

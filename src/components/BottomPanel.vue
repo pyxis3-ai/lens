@@ -36,7 +36,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
-  <div class="sticky bottom-0 z-20 bg-zinc-950 border-t border-zinc-800 text-xs">
+  <div class="sticky bottom-0 z-20 bg-zinc-950 border-t border-zinc-800 text-xs pb-[env(safe-area-inset-bottom)]">
     <div
       v-if="panelTab"
       class="h-1 -mt-0.5 cursor-row-resize hover:bg-emerald-600 transition-colors"
@@ -51,8 +51,8 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
         <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>
       </button>
-      <SystemPanel class="ml-auto" />
-      <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-2" />
+      <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-auto sm:order-last sm:ml-2" />
+      <SystemPanel class="w-full justify-between sm:w-auto sm:justify-end sm:ml-auto" />
     </div>
     <div v-show="panelTab" class="border-t border-zinc-800/50" :style="{ height: height + 'px' }">
       <ExecTerminal v-if="terminalStarted" v-show="panelTab === 'terminal'" class="px-3 py-2" path="/ws/node" />

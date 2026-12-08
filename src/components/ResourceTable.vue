@@ -4,6 +4,7 @@ import { ref, onMounted, onUnmounted } from "vue";
 import type { ResourceCol } from "../lib/types";
 import { getJson, postJson } from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
+import { approve } from "../lib/ui";
 
 const props = defineProps<{ rows: any[]; cols: ResourceCol[]; kind?: string }>();
 
@@ -22,8 +23,8 @@ async function describe(r: any) {
   open.value = r;
   try {
     described.value = await getJson(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(r.namespace)}&name=${encodeURIComponent(r.name)}`);
-  } catch {
-    error.value = "failed to fetch";
+  } catch (e) {
+    error.value = (e as Error).message;
   }
 }
 function toggle(r: any) {
@@ -32,9 +33,12 @@ function toggle(r: any) {
   else describe(r);
 }
 async function send(url: string, body: object) {
-  const result = await (await postJson(url, body)).json();
-  if (result.ok) await describe(open.value);
-  else error.value = result.error || "refused";
+  try {
+    await postJson(url, body);
+    await describe(open.value);
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
 }
 function save() {
   let object;
@@ -45,11 +49,11 @@ function save() {
   }
   send("/api/resource/save", { kind: props.kind, namespace: open.value.namespace, name: open.value.name, object });
 }
-function restore(e: Event) {
+async function restore(e: Event) {
   const select = e.target as HTMLSelectElement;
   const version = Number(select.value);
   select.value = "";
-  if (confirm(`Put ${key(open.value)} back to how it was before that change?`)) send("/api/resource/restore", { version });
+  if (await approve(`Put ${key(open.value)} back to how it was before that change?`)) send("/api/resource/restore", { version });
 }
 function onKey(e: KeyboardEvent) {
   if (e.key === "Escape" && open.value && draft.value === null) {

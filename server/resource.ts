@@ -13,7 +13,7 @@ export const resource = {
     if (!before) return { ok: false, error: "not found" };
     const res = await k8sWrite("PUT", path, editable(object));
     if (res.ok) store.saveEdit(path, JSON.stringify(editable(before)));
-    return { ok: res.ok, error: res.ok ? undefined : res.data?.message || `status ${res.status}` };
+    return res;
   },
 
   async restore(id: number) {

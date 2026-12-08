@@ -50,5 +50,5 @@ test("thresholds keep values above 100, which load uses, and floor bad input at 
   expect(getThresholds().load).toEqual({ warn: 250, crit: 500 });
   updateThreshold("steal", -5, "x");
   expect(getThresholds().steal).toEqual({ warn: 0, crit: 0 });
-  expect(updateThreshold("nope", 1, 2)).toEqual({ ok: false });
+  expect(updateThreshold("nope", 1, 2)).toEqual({ ok: false, error: "no such threshold" });
 });

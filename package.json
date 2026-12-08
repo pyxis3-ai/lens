@@ -8,7 +8,7 @@
     "build": "vite build",
     "server": "bun run server/index.ts",
     "test": "DB_PATH=:memory: bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit",
     "format": "prettier --write .",
     "lint": "prettier --check .",
     "prepare": "git config core.hooksPath .githooks || true"
@@ -28,6 +28,7 @@
     "@vitejs/plugin-vue": "*",
     "prettier": "^3.10.1",
     "typescript": "*",
-    "vite": "*"
+    "vite": "*",
+    "vue-tsc": "^3.4.1"
   }
 }

@@ -2,15 +2,14 @@
 import { Ban } from "@lucide/vue";
 import { computed, watch } from "vue";
 import { geo, locate, machine, postJson } from "../lib/ws";
+import { act, approve } from "../lib/ui";
 
 const props = defineProps<{ ip: string; bannable?: boolean }>();
 watch(() => props.ip, locate, { immediate: true });
 const found = computed(() => geo[props.ip]);
 
 async function ban() {
-  if (!confirm(`Ban ${props.ip} from every port of this server, with no end date?`)) return;
-  const result = await (await postJson("/api/security/ban", { ip: props.ip })).json();
-  if (!result.ok) alert(result.error || "fail2ban refused the ban");
+  if (await approve(`Ban ${props.ip} from every port of this server, with no end date?`)) await act(`Banning ${props.ip}`, () => postJson("/api/security/ban", { ip: props.ip }));
 }
 </script>
 

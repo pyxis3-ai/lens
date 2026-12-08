@@ -51,8 +51,8 @@ export function getThresholds() {
   return { ...thresholds };
 }
 
-export function updateThreshold(id: string, warnValue: unknown, critValue: unknown): { ok: boolean } {
-  if (!thresholds[id]) return { ok: false };
+export function updateThreshold(id: string, warnValue: unknown, critValue: unknown): { ok: boolean; error?: string } {
+  if (!thresholds[id]) return { ok: false, error: "no such threshold" };
   const warn = Math.max(0, parseFloat(String(warnValue)) || 0);
   const crit = Math.max(0, parseFloat(String(critValue)) || 0);
   thresholds[id] = { warn, crit };
@@ -78,17 +78,17 @@ function resolve(id: string) {
   if (message) notify(`✅ RESOLVED: ${message}`);
 }
 
-export function acknowledgeAlert(id: string): { ok: boolean } {
+export function acknowledgeAlert(id: string): { ok: boolean; error?: string } {
   const alert = activeAlerts.get(id);
-  if (!alert) return { ok: false };
+  if (!alert) return { ok: false, error: "that alert is gone" };
   alert.acknowledged = true;
   acknowledgedIds.add(id);
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
 }
 
-export function dismissAlert(id: string): { ok: boolean } {
-  if (!activeAlerts.delete(id)) return { ok: false };
+export function dismissAlert(id: string): { ok: boolean; error?: string } {
+  if (!activeAlerts.delete(id)) return { ok: false, error: "that alert is gone" };
   acknowledgedIds.add(id);
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
@@ -196,7 +196,7 @@ async function publishSteal(s: Steal) {
   if (res.ok) publishedSteal = condition.status;
   else if (res.status === 403 || res.status === 404) {
     stealPublishing = false;
-    console.error(`[steal] stopped writing the CPUSteal condition on node ${config.nodeName}: ${res.data?.message || res.status}`);
+    console.error(`[steal] stopped writing the CPUSteal condition on node ${config.nodeName}: ${res.error}`);
   }
 }
 

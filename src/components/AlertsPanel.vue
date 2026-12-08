@@ -2,6 +2,7 @@
 import { Check, X, Pencil, OctagonAlert, TriangleAlert } from "@lucide/vue";
 import { ref, computed } from "vue";
 import { activeAlerts, ackAlert, dismissAlert, alertThresholds, saveThreshold } from "../lib/ws";
+import Failed from "./Failed.vue";
 
 const editId = ref("");
 const editWarn = ref(0);
@@ -23,8 +24,7 @@ function startEdit(id: string, warn: number, crit: number) {
 
 async function saveEdit() {
   if (!editId.value) return;
-  await saveThreshold(editId.value, editWarn.value, editCrit.value);
-  editId.value = "";
+  if (await saveThreshold(editId.value, editWarn.value, editCrit.value)) editId.value = "";
 }
 </script>
 
@@ -42,6 +42,7 @@ async function saveEdit() {
 
     <div class="space-y-1">
       <div class="text-zinc-500">THRESHOLDS</div>
+      <Failed :of="['alert thresholds']" />
       <div v-for="(t, id) in alertThresholds" :key="id" class="flex items-center gap-2">
         <span class="text-zinc-400 w-16">{{ id }}</span>
         <template v-if="editId === id">

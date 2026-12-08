@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onUnmounted } from "vue";
 import { logLineColor } from "../lib/formatters";
+import { getJson } from "../lib/ws";
 
 const props = defineProps<{ namespace: string; pod: string }>();
 const lines = ref<string[]>([]);
 const loading = ref(true);
+const error = ref("");
 const autoScroll = ref(true);
 const searchQuery = ref("");
 const logEl = ref<HTMLElement | null>(null);
@@ -12,17 +14,15 @@ let interval: ReturnType<typeof setInterval> | null = null;
 
 async function fetchLogs() {
   try {
-    const res = await fetch(`/api/logs?namespace=${encodeURIComponent(props.namespace)}&pod=${encodeURIComponent(props.pod)}&tail=300`);
-    const data = await res.json();
-    lines.value = data.lines || [];
-    loading.value = false;
-    if (autoScroll.value) {
-      await nextTick();
-      scrollToBottom();
-    }
-  } catch {
-    lines.value = ["Error fetching logs"];
-    loading.value = false;
+    lines.value = (await getJson(`/api/logs?namespace=${encodeURIComponent(props.namespace)}&pod=${encodeURIComponent(props.pod)}&tail=300`)).lines;
+    error.value = "";
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+  loading.value = false;
+  if (autoScroll.value) {
+    await nextTick();
+    scrollToBottom();
   }
 }
 
@@ -88,6 +88,7 @@ onUnmounted(stopPolling);
         <span>auto-scroll</span>
       </label>
     </div>
+    <div v-if="error" class="px-3 py-1 text-xs text-red-400">Could not load the logs: {{ error }}</div>
     <div v-if="loading" class="p-4 text-zinc-600 text-xs animate-pulse">loading...</div>
     <div v-else ref="logEl" class="p-2 bg-zinc-950">
       <pre class="text-xs leading-relaxed whitespace-pre-wrap"><template v-for="(line, i) in filteredLines" :key="i"><span :class="logLineColor(line)" v-html="highlightLine(line)"></span>

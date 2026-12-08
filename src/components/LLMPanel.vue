@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
 import { onMounted, computed } from "vue";
-import { llmEndpoints, llmLoading, llmError, loadLLM, namespaceFilter } from "../lib/ws";
+import { llmEndpoints, llmLoading, loadLLM, namespaceFilter } from "../lib/ws";
+import Failed from "./Failed.vue";
 
 onMounted(() => {
   if (llmEndpoints.value.length === 0) loadLLM();
@@ -37,7 +38,7 @@ function latencyColor(ms: number): string {
         }}
       </span>
       <span v-if="llmLoading" class="text-zinc-600 animate-pulse">scanning…</span>
-      <span v-if="llmError" class="text-red-400">{{ llmError }}</span>
+      <Failed :of="['model endpoints']" />
       <button @click="loadLLM(true)" class="ml-auto text-zinc-600 hover:text-emerald-400" title="Force re-scan (bypass 30s cache)"><RefreshCw :size="13" /></button>
     </div>
 

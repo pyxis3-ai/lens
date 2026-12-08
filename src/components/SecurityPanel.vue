@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import type { SecuritySummary } from "../lib/types";
 import { getJson, hostAccess, postJson } from "../lib/ws";
 import Ip from "./Ip.vue";
+import { act, approve, load } from "../lib/ui";
 
 const props = defineProps<{ data: SecuritySummary | null }>();
 const expandedJail = ref<string | null>(null);
@@ -12,13 +13,12 @@ const jails = computed(() => Object.entries(props.data?.fail2ban ?? {}).sort(([a
 
 async function expand(name: string | null) {
   expandedJail.value = name;
-  bans.value = name ? (hostAccess.value ? await getJson(`/api/security/bans?jail=${name}`) : props.data!.fail2ban[name].bannedIPs.map((ip) => ({ ip }))) : [];
+  bans.value = name && !hostAccess.value ? props.data!.fail2ban[name].bannedIPs.map((ip) => ({ ip })) : [];
+  if (name && hostAccess.value) await load("bans", async () => (bans.value = await getJson(`/api/security/bans?jail=${name}`)));
 }
 
 async function unban(jail: string, ip: string) {
-  if (!confirm(`Lift the ban on ${ip} in ${jail}?`)) return;
-  await postJson("/api/security/unban", { jail, ip });
-  await expand(jail);
+  if ((await approve(`Lift the ban on ${ip} in ${jail}?`)) && (await act(`Lifting the ban on ${ip}`, () => postJson("/api/security/unban", { jail, ip })))) await expand(jail);
 }
 </script>
 

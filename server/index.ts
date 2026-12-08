@@ -1,6 +1,6 @@
 import { resolve } from "path";
 import { config } from "./config";
-import { k8s, k8sGet } from "./k8s";
+import { k8s, k8sRead } from "./k8s";
 import { security } from "./security";
 import { nginx } from "./nginx";
 import { store } from "./db";
@@ -97,7 +97,7 @@ const server = Bun.serve({
       if (path === "/api/logs") {
         const ns = q.get("namespace") || "",
           pod = q.get("pod") || "";
-        if (!ns || !pod) return Response.json({ lines: [], error: "namespace and pod required" });
+        if (!ns || !pod) return Response.json({ error: "namespace and pod required" }, { status: 400 });
         const lines = await k8s.podLogs(ns, pod, q.get("container") || undefined, clampInt(q.get("tail"), 200, 1, 5000));
         return Response.json({ namespace: ns, pod, lines });
       }
@@ -110,8 +110,8 @@ const server = Bun.serve({
       if (path === "/api/describe") {
         const target = objectPath(q.get("kind"), q.get("namespace"), q.get("name"));
         if (!target) return Response.json({ error: "unknown kind" }, { status: 400 });
-        const object = await k8sGet(target);
-        return Response.json({ object, editable: object && editable(object), versions: store.edits(target) });
+        const object = await k8sRead(target);
+        return Response.json({ object, editable: editable(object), versions: store.edits(target) });
       }
       if (path === "/api/logs/search") {
         const namespace = q.get("namespace") || "";
@@ -173,6 +173,7 @@ const server = Bun.serve({
 
     return new Response("Not found", { status: 404 });
   },
+  error: (e) => Response.json({ ok: false, error: e.message }, { status: 500 }),
   websocket: {
     open(ws: any) {
       if (ws.data?.type === "exec") startExec(ws);

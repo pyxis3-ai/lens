@@ -20,28 +20,29 @@ import {
   searchFilter,
   llmEndpoints,
   postJson,
+  RESOURCE_NAMES,
 } from "../lib/ws";
+import { act, approve, ask, notify } from "../lib/ui";
 import { timeAgo } from "../lib/formatters";
 import type { ResourceCol } from "../lib/types";
 import PodsPanel from "./PodsPanel.vue";
 import LLMPanel from "./LLMPanel.vue";
 import ResourceTable from "./ResourceTable.vue";
+import Failed from "./Failed.vue";
 
 type ResourceType = "llm" | "pods" | "deploy" | "sts" | "ds" | "rs" | "svc" | "cm" | "sec" | "pvc" | "ing" | "cj" | "job";
 const active = ref<ResourceType>("pods");
 
 async function scale(ns: string, name: string) {
-  const r = prompt(`Scale ${name} to how many replicas?`);
-  if (r === null) return;
-  const replicas = parseInt(r);
-  if (isNaN(replicas) || replicas < 0) return;
-  await postJson("/api/deployment/scale", { namespace: ns, name, replicas });
-  setTimeout(loadResources, 2000);
+  const answer = await ask(`Scale ${ns}/${name} to how many replicas?`);
+  if (answer === null) return;
+  const replicas = Number(answer);
+  if (answer.trim() === "" || !Number.isInteger(replicas) || replicas < 0) return notify(`"${answer}" is not a number of replicas`);
+  if (await act(`Scaling ${ns}/${name} to ${replicas}`, () => postJson("/api/deployment/scale", { namespace: ns, name, replicas }))) setTimeout(loadResources, 2000);
 }
 
 async function restart(ns: string, name: string) {
-  if (!confirm(`Restart ${ns}/${name}?`)) return;
-  await postJson("/api/deployment/restart", { namespace: ns, name });
+  if (await approve(`Restart ${ns}/${name}?`)) await act(`Restarting ${ns}/${name}`, () => postJson("/api/deployment/restart", { namespace: ns, name }));
 }
 
 const filtered = computed(() => ({
@@ -195,6 +196,7 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
       <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
+    <Failed :of="RESOURCE_NAMES" />
     <LLMPanel v-if="active === 'llm'" />
 
     <PodsPanel v-else-if="active === 'pods'" :pods="filtered.pods" />

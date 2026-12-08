@@ -15,28 +15,17 @@ export async function k8sGetToken(): Promise<string> {
   }
 }
 
-export async function k8sGet(path: string): Promise<any> {
-  const t = await k8sGetToken();
-  if (!t) return null;
-  try {
-    const res = await fetch(`${API}${path}`, {
-      headers: { Authorization: `Bearer ${t}` },
-      tls: { rejectUnauthorized: false },
-    });
-    if (!res.ok) {
-      console.error(`[k8s] ${path} → ${res.status}`);
-      return null;
-    }
-    return res.json();
-  } catch (e) {
-    console.error(`[k8s] ${path} error:`, (e as Error).message);
-    return null;
-  }
+export async function k8sRead(path: string): Promise<any> {
+  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${await readToken()}` }, tls: { rejectUnauthorized: false } });
+  if (!res.ok) throw new Error(`Kubernetes answered ${res.status} for ${path}`);
+  return res.json();
 }
 
-export async function k8sWrite(method: string, path: string, body?: any): Promise<{ ok: boolean; status: number; data: any }> {
+export const k8sGet = (path: string): Promise<any> => k8sRead(path).catch((e) => (console.error(`[k8s] ${(e as Error).message}`), null));
+
+export async function k8sWrite(method: string, path: string, body?: any): Promise<{ ok: boolean; status: number; error?: string }> {
   const t = await k8sGetToken();
-  if (!t) return { ok: false, status: 401, data: { error: "No token" } };
+  if (!t) return { ok: false, status: 401, error: "Lens has no Kubernetes token" };
   try {
     const res = await fetch(`${API}${path}`, {
       method,
@@ -44,11 +33,12 @@ export async function k8sWrite(method: string, path: string, body?: any): Promis
       body: body ? JSON.stringify(body) : undefined,
       tls: { rejectUnauthorized: false },
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) console.error(`[k8s] ${method} ${path} → ${res.status}`, data.message || "");
-    return { ok: res.ok, status: res.status, data };
+    if (res.ok) return { ok: true, status: res.status };
+    const error = (await res.json().catch(() => null))?.message || `Kubernetes answered ${res.status}`;
+    console.error(`[k8s] ${method} ${path} → ${res.status}`, error);
+    return { ok: false, status: res.status, error };
   } catch (e) {
-    return { ok: false, status: 0, data: { error: (e as Error).message } };
+    return { ok: false, status: 0, error: (e as Error).message };
   }
 }
 
@@ -66,7 +56,7 @@ export function parseMem(v: string): number {
   return unit ? parseFloat(unit[1]) * (UNITS[unit[2]] ?? 1) : parseFloat(v) || 0;
 }
 
-const list = async (path: string, shape: (item: any) => any): Promise<any[]> => ((await k8sGet(path))?.items || []).map(shape);
+const list = async (path: string, shape: (item: any) => any): Promise<any[]> => ((await k8sRead(path)).items || []).map(shape);
 
 const meta = (x: any) => ({ namespace: x.metadata.namespace, name: x.metadata.name, age: x.metadata.creationTimestamp });
 
@@ -226,9 +216,7 @@ export const k8s = {
   },
 
   async events(limit = 50) {
-    const data = await k8sGet(`/api/v1/events?limit=${limit}`);
-    if (!data?.items) return [];
-    return data.items
+    return ((await k8sRead(`/api/v1/events?limit=${limit}`)).items || [])
       .sort((a: any, b: any) => new Date(b.lastTimestamp || b.metadata.creationTimestamp || 0).getTime() - new Date(a.lastTimestamp || a.metadata.creationTimestamp || 0).getTime())
       .slice(0, limit)
       .map((e: any) => ({

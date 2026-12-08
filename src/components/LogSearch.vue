@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { getJson, namespaceFilter } from "../lib/ws";
 import { logLineColor, timeAgo } from "../lib/formatters";
+import { load } from "../lib/ui";
+import Failed from "./Failed.vue";
 
 type Hit = { time: string; namespace: string; pod: string; container: string; run: number; line: string };
 const query = ref("");
@@ -11,11 +13,9 @@ const searching = ref(false);
 async function search() {
   if (!query.value.trim()) return;
   searching.value = true;
-  try {
-    hits.value = await getJson(`/api/logs/search?q=${encodeURIComponent(query.value)}&namespace=${encodeURIComponent(namespaceFilter.value)}`);
-  } finally {
-    searching.value = false;
-  }
+  hits.value = null;
+  await load("the log search", async () => (hits.value = await getJson(`/api/logs/search?q=${encodeURIComponent(query.value)}&namespace=${encodeURIComponent(namespaceFilter.value)}`)));
+  searching.value = false;
 }
 </script>
 
@@ -28,6 +28,7 @@ async function search() {
       <span v-if="searching" class="text-zinc-600 animate-pulse">searching...</span>
       <span v-else-if="hits" class="text-zinc-400 ml-auto">{{ hits.length }} lines</span>
     </div>
+    <Failed :of="['the log search']" />
     <table v-if="hits?.length" class="data">
       <thead>
         <tr>

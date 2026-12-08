@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, watch } from "vue";
 import { connect, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, loadDisk, loadMachine, panelTab } from "./lib/ws";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import BottomPanel from "./components/BottomPanel.vue";
+import Overlays from "./components/Overlays.vue";
 
 const resourcesRef = ref<any>(null);
 
@@ -60,5 +61,6 @@ onUnmounted(() => {
       <ResourcesPanel ref="resourcesRef" />
     </div>
     <BottomPanel />
+    <Overlays />
   </div>
 </template>

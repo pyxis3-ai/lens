@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmo
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
 import { postJson } from "../lib/ws";
+import { act, approve, notify } from "../lib/ui";
 import LogViewer from "./LogViewer.vue";
 
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
@@ -25,18 +26,14 @@ function toggleSort(field: typeof sortField.value) {
 }
 
 async function deletePod(pod: Pod) {
-  if (!confirm(`Delete ${pod.namespace}/${pod.name}?`)) return;
-  await postJson("/api/pod/delete", { namespace: pod.namespace, name: pod.name });
+  if (await approve(`Delete ${pod.namespace}/${pod.name}?`)) await act(`Deleting ${pod.namespace}/${pod.name}`, () => postJson("/api/pod/delete", { namespace: pod.namespace, name: pod.name }));
 }
 
 async function restartDeploy(pod: Pod) {
-  let deployName = pod.ownerKind === "ReplicaSet" ? pod.ownerName.replace(/-[a-f0-9]+$/, "") : pod.ownerName || pod.name.replace(/-[a-z0-9]+-[a-z0-9]+$/, "").replace(/-[a-z0-9]+$/, "");
-  if (!deployName) {
-    alert("Cannot determine deployment name");
-    return;
-  }
-  if (!confirm(`Restart deployment ${pod.namespace}/${deployName}?`)) return;
-  await postJson("/api/deployment/restart", { namespace: pod.namespace, name: deployName });
+  const deployName = pod.ownerKind === "ReplicaSet" ? pod.ownerName.replace(/-[a-f0-9]+$/, "") : pod.ownerName || pod.name.replace(/-[a-z0-9]+-[a-z0-9]+$/, "").replace(/-[a-z0-9]+$/, "");
+  if (!deployName) return notify(`Cannot tell which deployment ${pod.name} belongs to`);
+  if (await approve(`Restart deployment ${pod.namespace}/${deployName}?`))
+    await act(`Restarting ${pod.namespace}/${deployName}`, () => postJson("/api/deployment/restart", { namespace: pod.namespace, name: deployName }));
 }
 
 function podKey(pod: Pod) {

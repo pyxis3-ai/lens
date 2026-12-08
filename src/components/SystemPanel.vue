@@ -11,7 +11,7 @@ const open = (tab: Tab) => (panelTab.value = panelTab.value === tab ? null : tab
 </script>
 
 <template>
-  <div v-if="system" class="flex items-center gap-3 flex-wrap justify-end">
+  <div v-if="system" class="flex items-center gap-3 flex-wrap">
     <button class="metric gap-3" :class="{ 'tab-on': panelTab === 'node' }" title="The node: cores, memory, network, load and the pods using most" @click.stop="open('node')">
       <span v-if="nodeFaults" class="text-red-400" title="Node conditions that need attention">{{ nodeFaults }}</span>
       <span class="flex items-center gap-1" title="CPU">
