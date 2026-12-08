@@ -140,7 +140,7 @@ export const loadClusters = () =>
   });
 
 const rowName = (row: Row) => (row.namespace ? `${row.namespace}/${row.name}` : row.name);
-async function each(question: string, doing: string, rows: Row[], run: (row: Row) => Promise<unknown>) {
+async function each<R extends Row>(question: string, doing: string, rows: R[], run: (row: R) => Promise<unknown>) {
   const names = rows.map(rowName);
   const several = names.length > 1;
   if (!names.length || !(await approve(`${question} ${several ? `these ${names.length}` : names[0]}?`, several ? names.join("\n") : ""))) return false;
@@ -155,7 +155,13 @@ const post =
 const reload = async (kind: string, done: boolean) => (done && kind !== "pod" && (await loadKind(kind)), done);
 export const removeAll = async (kind: string, rows: Row[]) => reload(kind, await each("Delete", "Deleting", rows, post("/api/resource/delete", kind)));
 export const killAll = (rows: Row[]) => each("Kill now, without waiting for a clean stop,", "Killing", rows, post("/api/resource/delete", "pod", { now: true }));
-export const restartAll = (kind: string, rows: Row[]) => each("Restart", "Restarting", rows, post("/api/workload/restart", kind));
+export const restartOwners = (question: string, owners: (Row & { kind: string })[]) =>
+  each(question, "Restarting", owners, (owner) => postJson("/api/workload/restart", { kind: owner.kind, namespace: owner.namespace, name: owner.name }));
+export const restartAll = (kind: string, rows: Row[]) =>
+  restartOwners(
+    "Restart",
+    rows.map((row) => ({ ...row, kind })),
+  );
 export const actOn = async (question: string, doing: string, url: string, kind: string, row: Row, extra: object = {}) => reload(kind, await each(question, doing, [row], post(url, kind, extra)));
 
 export async function loadLLM(force = false) {

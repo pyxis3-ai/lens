@@ -3,8 +3,8 @@ import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser, FileT
 import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
-import { postJson, removeAll, killAll, restartAll, cluster, clusterName } from "../lib/ws";
-import { act, approve, copy, notify, useMarks } from "../lib/ui";
+import { removeAll, killAll, restartOwners, cluster, clusterName } from "../lib/ws";
+import { copy, notify, useMarks } from "../lib/ui";
 import Marked from "./Marked.vue";
 import LogViewer from "./LogViewer.vue";
 import Describe from "./Describe.vue";
@@ -27,11 +27,6 @@ function toggleSort(field: typeof sortField.value) {
   sortField.value = field;
 }
 
-async function resetRestarts() {
-  if (await approve("Reset the restart counts of every pod?", "Lens then shows only the restarts that happen from now on. Kubernetes keeps its own totals until a pod is replaced."))
-    await act("Resetting the restart counts", () => postJson("/api/pods/restarts/reset", {}));
-}
-
 function lastStop(pod: Pod) {
   const t = pod.lastTermination;
   if (!pod.restarts || !t) return "";
@@ -40,10 +35,21 @@ function lastStop(pod: Pod) {
 }
 
 const RUN_BY: Record<string, string> = { ReplicaSet: "deployment", StatefulSet: "statefulset", DaemonSet: "daemonset" };
-function restartOwner(pod: Pod) {
+const owner = (pod: Pod) => {
   const kind = RUN_BY[pod.ownerKind];
-  if (!kind) return notify(`${pod.name} is not run by a deployment, statefulset or daemonset`);
-  restartAll(kind, [{ namespace: pod.namespace, name: kind === "deployment" ? pod.ownerName.replace(/-[a-z0-9]+$/, "") : pod.ownerName }]);
+  return kind ? [{ kind, namespace: pod.namespace, name: kind === "deployment" ? pod.ownerName.replace(/-[a-z0-9]+$/, "") : pod.ownerName }] : [];
+};
+const restartOwner = (pod: Pod) => (owner(pod).length ? restartOwners("Restart", owner(pod)) : notify(`${pod.name} is not run by a deployment, statefulset or daemonset`));
+function resetRestarts() {
+  const owners = new Map(
+    props.pods
+      .filter((p) => p.restarts)
+      .flatMap(owner)
+      .map((o) => [`${o.kind}/${o.namespace}/${o.name}`, o]),
+  );
+  return owners.size
+    ? restartOwners("Kubernetes sets a restart count back to zero only when the pod is replaced. Restart", [...owners.values()])
+    : notify("No pod that has restarted is run by a deployment, statefulset or daemonset");
 }
 
 const podKey = (pod: Pod) => `${pod.namespace}/${pod.name}`;
@@ -138,7 +144,9 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <th class="text-center">RDY</th>
             <th>STATUS</th>
             <th class="text-right">
-              <button v-if="pods.some((p) => p.restarts)" class="icon-btn mr-1" title="Reset the restart counts" @click="resetRestarts"><Eraser :size="11" /></button>
+              <button v-if="pods.some((p) => p.restarts)" class="icon-btn mr-1" title="Set the restart counts back to zero by restarting what runs every pod that has restarted" @click="resetRestarts">
+                <Eraser :size="11" />
+              </button>
               <span class="cursor-pointer hover:text-zinc-400" title="Restarts" @click="toggleSort('restarts')"><RotateCw :size="11" /></span>
             </th>
             <th class="text-right cursor-pointer hover:text-zinc-400" @click="toggleSort('cpu')">CPU</th>

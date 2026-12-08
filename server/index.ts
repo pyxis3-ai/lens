@@ -8,7 +8,7 @@ import { k8s } from "./k8s";
 import { security, bannable } from "./security";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import { addClient, removeClient, broadcast, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
+import { addClient, removeClient, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
 import { startExec, execMessage, stopExec } from "./exec";
 import { llm } from "./llm";
 import { disk, machine, nodeShell } from "./host";
@@ -148,11 +148,6 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
     if (path === "/api/cronjob/trigger") return Response.json(await k8s.trigger(namespace, name));
     if (path === "/api/node/cordon") return Response.json(await k8s.cordon(name, body.on === true));
     if (path === "/api/node/drain") return Response.json(await k8s.drain(name));
-    if (path === "/api/pods/restarts/reset") {
-      const result = await k8s.resetRestarts();
-      broadcast("pods", await k8s.pods(), cluster().name);
-      return Response.json(result);
-    }
     if (path === "/api/geo") return Array.isArray(body.ips) ? Response.json(await locate(body.ips.slice(0, 1000))) : bad();
     if (path === "/api/security/ban" && config.hostAccess && config.banJail) {
       const caller = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();

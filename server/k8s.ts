@@ -1,9 +1,7 @@
-import { cluster, k8sGet, k8sRead, k8sWrite, kube, parseCpu, parseMem, Refused } from "./kube";
+import { k8sGet, k8sRead, k8sWrite, kube, parseCpu, parseMem, Refused } from "./kube";
 import { KINDS, listPath, meta, objectPath, resolve } from "./kinds";
 import { scan, usedBy, xray } from "./insight";
-import { store } from "./db";
 
-const containerId = (pod: any, status: any) => `${cluster().name}/${pod.metadata.uid}/${status.name}`;
 const raw = async (kind: string) => (await k8sRead(listPath(KINDS[kind]))).items || [];
 const pod = (namespace: string, name: string) => objectPath(KINDS.pod, namespace, name);
 const amounts = (of: any) => ({ cpu: of?.cpu || null, memory: of?.memory ? parseMem(of.memory) : null });
@@ -19,8 +17,6 @@ export const k8s = {
     if (!podData?.items) return [];
 
     const metricsAvailable = !!topData?.items;
-    const baselines = store.restartBaselines();
-    const restarts = (pod: any, status: any) => Math.max(0, (status?.restartCount || 0) - (baselines.get(containerId(pod, status)) ?? 0));
 
     const containerMetrics: Record<string, { cpu: number; memory: number }> = {};
     const podMetrics: Record<string, { cpu: number; memory: number }> = {};
@@ -45,7 +41,7 @@ export const k8s = {
         return {
           name: c.name,
           ready: cStatus?.ready ?? false,
-          restarts: cStatus ? restarts(p, cStatus) : 0,
+          restarts: cStatus?.restartCount || 0,
           state: cStatus?.state ? Object.keys(cStatus.state)[0] : "unknown",
           cpu: cMetrics?.cpu ?? null,
           memory: cMetrics?.memory ?? null,
@@ -66,7 +62,7 @@ export const k8s = {
         ready: readyCount === totalCount && totalCount > 0,
         readyCount,
         totalCount,
-        restarts: statuses.reduce((s: number, c: any) => s + restarts(p, c), 0),
+        restarts: statuses.reduce((s: number, c: any) => s + (c.restartCount || 0), 0),
         containers,
         node: p.spec.nodeName,
         ip: p.status.podIP || "",
@@ -84,12 +80,6 @@ export const k8s = {
   async list(id: unknown) {
     const kind = await resolve(id);
     return kind.list ? kind.list() : ((await k8sRead(listPath(kind))).items || []).map(kind.shape);
-  },
-
-  async resetRestarts() {
-    const counts = (await raw("pod")).flatMap((p: any) => (p.status.containerStatuses || []).filter((c: any) => c.restartCount).map((c: any) => [containerId(p, c), c.restartCount]));
-    store.resetRestarts(cluster().name, counts);
-    return { ok: true };
   },
 
   async podLogs(namespace: string, name: string, { container = "", tail = 200, previous = false, timestamps = false } = {}) {

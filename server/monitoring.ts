@@ -29,7 +29,7 @@ export function addClient(ws: any) {
 }
 export const removeClient = (ws: any) => WS_CLIENTS.delete(ws);
 
-export function broadcast(type: string, data: any, cluster = HOME) {
+function broadcast(type: string, data: any, cluster = HOME) {
   const msg = JSON.stringify({ type, data, ts: Date.now() });
   const to = type === PER_CLUSTER ? cluster : null;
   LATEST.set(`${to}/${type}`, { to, msg });

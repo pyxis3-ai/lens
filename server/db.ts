@@ -11,7 +11,6 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS metrics (ts INTEGER NOT NULL, cpu REAL NOT NULL, memory REAL NOT NULL, disk REAL NOT NULL, load REAL NOT NULL, rx REAL NOT NULL, tx REAL NOT NULL);
   CREATE TABLE IF NOT EXISTS edits (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, path TEXT NOT NULL, object TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS notified (id TEXT PRIMARY KEY, message TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS restart_baselines (container TEXT PRIMARY KEY, count INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_attacks_ts ON attacks(ts);
   CREATE INDEX IF NOT EXISTS idx_steal_ts ON steal(ts);
   CREATE INDEX IF NOT EXISTS idx_metrics_ts ON metrics(ts);
@@ -50,13 +49,6 @@ export const store = {
   markNotified: (id: string, message: string) => db.run("INSERT OR IGNORE INTO notified (id, message) VALUES (?, ?)", [id, message]).changes > 0,
 
   clearNotified: (id: string) => (db.query("DELETE FROM notified WHERE id = ? RETURNING message").get(id) as { message: string } | null)?.message,
-
-  restartBaselines: () => new Map((db.query("SELECT container, count FROM restart_baselines").all() as { container: string; count: number }[]).map((r) => [r.container, r.count])),
-
-  resetRestarts: db.transaction((cluster: string, counts: [string, number][]) => {
-    db.run("DELETE FROM restart_baselines WHERE container LIKE ?", [`${cluster}/%`]);
-    for (const row of counts) db.run("INSERT INTO restart_baselines (container, count) VALUES (?, ?)", row);
-  }),
 
   saveEdit: (path: string, object: string) => insert("edits", { ts: nowSec(), path, object }),
 
