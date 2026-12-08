@@ -14,41 +14,20 @@ const draft = ref<string | null>(null);
 const error = ref("");
 const pretty = (object: any) => JSON.stringify(object, (k, v) => (k === "managedFields" ? undefined : v), 2);
 
-async function load() {
-  draft.value = null;
+const attempt = (run: () => Promise<unknown>) => run().catch((e) => (error.value = (e as Error).message));
+function load() {
+  draft.value = described.value = null;
   error.value = "";
-  described.value = null;
-  try {
-    described.value = await getJson(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(props.namespace)}&name=${encodeURIComponent(props.name)}`);
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
+  return attempt(async () => (described.value = await getJson(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(props.namespace)}&name=${encodeURIComponent(props.name)}`)));
 }
-async function send(url: string, body: object) {
-  try {
-    await postJson(url, body);
-    await load();
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
-}
-function save() {
-  let object;
-  try {
-    object = JSON.parse(draft.value!);
-  } catch (e) {
-    return (error.value = (e as Error).message);
-  }
-  send("/api/resource/save", { kind: props.kind, namespace: props.namespace, name: props.name, object });
-}
-async function remove() {
-  if (await removeAll(props.kind, [props])) emit("gone");
-}
+const send = (url: string, body: () => object) => attempt(async () => (await postJson(url, body()), load()));
+const save = () => send("/api/resource/save", () => ({ kind: props.kind, namespace: props.namespace, name: props.name, object: JSON.parse(draft.value!) }));
+const remove = async () => (await removeAll(props.kind, [props])) && emit("gone");
 async function restore(e: Event) {
   const select = e.target as HTMLSelectElement;
   const version = Number(select.value);
   select.value = "";
-  if (await approve(`Put ${props.namespace}/${props.name} back to how it was before that change?`)) send("/api/resource/restore", { version });
+  if (await approve(`Put ${props.namespace}/${props.name} back to how it was before that change?`)) send("/api/resource/restore", () => ({ version }));
 }
 
 watch(() => [props.kind, props.namespace, props.name], load, { immediate: true });

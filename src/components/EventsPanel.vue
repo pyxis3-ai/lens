@@ -5,19 +5,17 @@ import { events, certificates, loadEvents } from "../lib/ws";
 import { timeAgo, daysUntil } from "../lib/formatters";
 import Failed from "./Failed.vue";
 
-type EventView = "events" | "certs";
-const EVENT_VIEWS: EventView[] = ["events", "certs"];
-const active = ref<EventView>("events");
-
+const EVENT_VIEWS = ["events", "certs"] as const;
+const active = ref<(typeof EVENT_VIEWS)[number]>("events");
 const expandedEvent = ref(-1);
+import Heads from "./Heads";
 </script>
 
 <template>
   <div>
     <div class="strip gap-1 mb-2">
       <button v-for="t in EVENT_VIEWS" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
-        {{ t }}
-        <span class="tab-count">{{ t === "events" ? events.length : certificates.length }}</span>
+        {{ t }} <span class="tab-count">{{ t === "events" ? events.length : certificates.length }}</span>
       </button>
       <button @click="loadEvents" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
@@ -27,16 +25,7 @@ const expandedEvent = ref(-1);
       <div v-if="!events.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
       <div v-else class="overflow-x-auto">
         <table class="data">
-          <thead>
-            <tr>
-              <th>AGE</th>
-              <th>TYPE</th>
-              <th>NS</th>
-              <th>OBJECT</th>
-              <th>REASON</th>
-              <th>MESSAGE</th>
-            </tr>
-          </thead>
+          <Heads :of="['AGE', 'TYPE', 'NS', 'OBJECT', 'REASON', 'MESSAGE']" />
           <tbody>
             <template v-for="(e, i) in events" :key="i">
               <tr
@@ -64,16 +53,7 @@ const expandedEvent = ref(-1);
       <div v-if="!certificates.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
       <div v-else class="overflow-x-auto">
         <table class="data">
-          <thead>
-            <tr>
-              <th class="w-4"></th>
-              <th>NS</th>
-              <th>NAME</th>
-              <th class="text-right">EXPIRES</th>
-              <th class="text-right">DOMAINS</th>
-              <th>DNS NAMES</th>
-            </tr>
-          </thead>
+          <Heads :of="[['', 'w-4'], 'NS', 'NAME', ['EXPIRES', 'text-right'], ['DOMAINS', 'text-right'], 'DNS NAMES']" />
           <tbody>
             <tr v-for="cert in certificates" :key="cert.name" class="row-hover">
               <td :class="cert.ready ? 'text-emerald-400' : 'text-red-400'">{{ cert.ready ? "●" : "✕" }}</td>

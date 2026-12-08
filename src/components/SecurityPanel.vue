@@ -20,6 +20,7 @@ async function expand(name: string | null) {
 async function unban(jail: string, ip: string) {
   if ((await approve(`Lift the ban on ${ip} in ${jail}?`)) && (await act(`Lifting the ban on ${ip}`, () => postJson("/api/security/unban", { jail, ip })))) await expand(jail);
 }
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -34,17 +35,10 @@ async function unban(jail: string, ip: string) {
       >
     </div>
     <table class="data">
-      <thead>
-        <tr title="Bans and attempts are counted from the current fail2ban log">
-          <th class="w-4"></th>
-          <th>JAIL</th>
-          <th class="text-right">BANNED NOW</th>
-          <th class="text-right">BANS</th>
-          <th class="text-right">ATTEMPTS</th>
-          <th class="text-right">ADDRESSES</th>
-          <th class="w-full"></th>
-        </tr>
-      </thead>
+      <Heads
+        title="Bans and attempts are counted from the current fail2ban log"
+        :of="[['', 'w-4'], 'JAIL', ['BANNED NOW', 'text-right'], ['BANS', 'text-right'], ['ATTEMPTS', 'text-right'], ['ADDRESSES', 'text-right'], ['', 'w-full']]"
+      />
       <tbody>
         <template v-for="[name, jail] in jails" :key="name">
           <tr class="cursor-pointer" :class="expandedJail === name ? 'bg-zinc-800/30' : 'row-hover'" @click="expand(expandedJail === name ? null : name)">

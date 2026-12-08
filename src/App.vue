@@ -7,38 +7,24 @@ import Overlays from "./components/Overlays.vue";
 
 const resourcesRef = ref<any>(null);
 
-function loadPanel() {
-  if (panelTab.value === "security") loadAttacks();
-  if (panelTab.value === "events") loadEvents();
-}
-
-function reload() {
-  loadResources();
-  loadPanel();
-}
-
-function refresh() {
-  reload();
-  loadLLM();
-}
+const loadPanel = () => (panelTab.value === "security" ? loadAttacks() : panelTab.value === "events" && loadEvents());
+const reload = () => (loadResources(), loadPanel());
+const refresh = () => (reload(), loadLLM());
 
 function onKeydown(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+  const typing = (e.target as HTMLElement).closest("input, textarea, select, .xterm");
+  if (((e.metaKey || e.ctrlKey) && e.key === "k") || (!typing && e.key === "/")) {
     e.preventDefault();
-    resourcesRef.value?.focusSearch();
-    return;
+    return resourcesRef.value?.focusSearch();
   }
-  if ((e.target as HTMLElement).closest("input, textarea, select, .xterm")) return;
-  if (e.key === "/") {
-    e.preventDefault();
-    resourcesRef.value?.focusSearch();
-  } else if (e.key === "[" || e.key === "]") resourcesRef.value?.cycleTab(e.key === "]" ? 1 : -1);
+  if (typing) return;
+  if (e.key === "[" || e.key === "]") resourcesRef.value?.cycleTab(e.key === "]" ? 1 : -1);
   else if (e.key === "r") refresh();
 }
 
 watch(panelTab, loadPanel);
 
-let refreshInterval: ReturnType<typeof setInterval> | null = null;
+let refreshInterval: ReturnType<typeof setInterval>;
 onMounted(() => {
   connect();
   loadClusters();
@@ -52,7 +38,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener("keydown", onKeydown);
-  if (refreshInterval) clearInterval(refreshInterval);
+  clearInterval(refreshInterval);
 });
 </script>
 

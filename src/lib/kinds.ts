@@ -18,49 +18,31 @@ const readyOf = (wanted: string): ResourceCol => ({
   sort: (r) => r.ready,
 });
 const short = (r: any, wanted: string) => r.ready < r[wanted];
+const dash = (h: string, field: string): ResourceCol => ({ h, cls: "text-zinc-500", val: (r) => r[field] || "-" });
+const binding = [text("ROLE", "role", "text-zinc-400"), text("SUBJECTS", "subjects", "text-zinc-500 max-w-96 truncate")];
+const workload = (tab: string, kind: string, wanted: string, ...extra: ResourceCol[]): KindTab => ({
+  tab,
+  kind,
+  what: `${kind}s`,
+  eager: true,
+  fault: (r) => short(r, wanted),
+  cols: [ns, nm, readyOf(wanted), ...extra],
+});
+const rollout = [count("UP-TO-DATE", "upToDate"), count("AVAILABLE", "available"), age, img];
 
 export const POD_FAULT = (p: any) => p.status !== "Succeeded" && (p.status !== "Running" || !p.ready);
 
 export const KIND_TABS: KindTab[] = [
-  {
-    tab: "deploy",
-    kind: "deployment",
-    what: "deployments",
-    eager: true,
-    fault: (r) => short(r, "replicas"),
-    cols: [ns, nm, readyOf("replicas"), count("UP-TO-DATE", "upToDate"), count("AVAILABLE", "available"), age, img],
-  },
-  { tab: "sts", kind: "statefulset", what: "statefulsets", eager: true, fault: (r) => short(r, "replicas"), cols: [ns, nm, readyOf("replicas"), age, img] },
-  {
-    tab: "ds",
-    kind: "daemonset",
-    what: "daemonsets",
-    eager: true,
-    fault: (r) => short(r, "desired"),
-    cols: [ns, nm, readyOf("desired"), count("UP-TO-DATE", "upToDate"), count("AVAILABLE", "available"), age, img],
-  },
-  {
-    tab: "rs",
-    kind: "replicaset",
-    what: "replicasets",
-    eager: true,
-    fault: (r) => short(r, "desired"),
-    cols: [ns, nm, readyOf("desired"), count("AVAILABLE", "available"), text("OWNER", "owner", "text-zinc-600"), count("REVISION", "revision"), age],
-  },
+  workload("deploy", "deployment", "replicas", ...rollout),
+  workload("sts", "statefulset", "replicas", age, img),
+  workload("ds", "daemonset", "desired", ...rollout),
+  workload("rs", "replicaset", "desired", count("AVAILABLE", "available"), text("OWNER", "owner", "text-zinc-600"), count("REVISION", "revision"), age),
   {
     tab: "svc",
     kind: "service",
     what: "services",
     eager: true,
-    cols: [
-      ns,
-      nm,
-      text("TYPE", "type", "text-zinc-400"),
-      text("CLUSTER-IP", "clusterIP"),
-      { h: "EXTERNAL-IP", cls: "text-zinc-500", val: (r) => r.externalIP || "-" },
-      text("PORT(S)", "ports", "text-zinc-400 max-w-48 truncate"),
-      age,
-    ],
+    cols: [ns, nm, text("TYPE", "type", "text-zinc-400"), text("CLUSTER-IP", "clusterIP"), dash("EXTERNAL-IP", "externalIP"), text("PORT(S)", "ports", "text-zinc-400 max-w-48 truncate"), age],
   },
   { tab: "cm", kind: "configmap", what: "configmaps", eager: true, cols: [ns, nm, count("KEYS", "keys"), age] },
   { tab: "sec", kind: "secret", what: "secrets", eager: true, cols: [ns, nm, text("TYPE", "type"), count("KEYS", "keys"), age] },
@@ -91,7 +73,7 @@ export const KIND_TABS: KindTab[] = [
       nm,
       text("CLASS", "class"),
       { h: "HOSTS", cls: "text-zinc-400 max-w-48 truncate", val: (r) => r.hosts.join(", ") },
-      { h: "ADDRESS", cls: "text-zinc-500", val: (r) => r.address || "-" },
+      dash("ADDRESS", "address"),
       { h: "TLS", cls: (r) => (r.tls ? "text-emerald-400" : "text-zinc-600"), val: (r) => (r.tls ? "🔒" : "-") },
       age,
     ],
@@ -166,8 +148,8 @@ export const KIND_TABS: KindTab[] = [
   { tab: "sa", kind: "serviceaccount", what: "service accounts", cols: [ns, nm, count("SECRETS", "secrets"), age] },
   { tab: "role", kind: "role", what: "roles", cols: [ns, nm, count("RULES", "rules"), age] },
   { tab: "crole", kind: "clusterrole", what: "cluster roles", cols: [nm, count("RULES", "rules"), age] },
-  { tab: "rb", kind: "rolebinding", what: "role bindings", cols: [ns, nm, text("ROLE", "role", "text-zinc-400"), text("SUBJECTS", "subjects", "text-zinc-500 max-w-96 truncate"), age] },
-  { tab: "crb", kind: "clusterrolebinding", what: "cluster role bindings", cols: [nm, text("ROLE", "role", "text-zinc-400"), text("SUBJECTS", "subjects", "text-zinc-500 max-w-96 truncate"), age] },
+  { tab: "rb", kind: "rolebinding", what: "role bindings", cols: [ns, nm, ...binding, age] },
+  { tab: "crb", kind: "clusterrolebinding", what: "cluster role bindings", cols: [nm, ...binding, age] },
   { tab: "netpol", kind: "networkpolicy", what: "network policies", cols: [ns, nm, text("PODS", "pods", "text-zinc-400 max-w-64 truncate"), text("TYPES", "types"), age] },
   {
     tab: "sc",

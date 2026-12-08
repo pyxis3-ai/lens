@@ -6,7 +6,7 @@ import { memo } from "./cache";
 import { k8sGet, parseMem } from "./kube";
 import type { DiskReport, Machine } from "../src/lib/types";
 
-export const ENTER_HOST = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"];
+const ENTER_HOST = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"];
 export const HOST_ROOT = "/proc/1/root";
 
 type Image = DiskReport["images"][number];

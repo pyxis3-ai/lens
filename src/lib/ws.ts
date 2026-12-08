@@ -68,15 +68,14 @@ export const alertThresholds = ref<AlertThresholds>({});
 export const llmEndpoints = ref<LLMEndpoint[]>([]);
 export const llmLoading = ref(false);
 
+const FEEDS: Record<string, Ref<any>> = { system, pods, security, health: services, nginx: nginxStats, alerts: activeAlerts };
 let ws: WebSocket | null = null;
 
 export function connect() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = (ws = new WebSocket(`${proto}//${location.host}/ws?cluster=${encodeURIComponent(cluster.value)}`));
-  ws.onopen = () => {
-    connected.value = true;
-  };
+  ws.onopen = () => (connected.value = true);
   ws.onclose = () => {
     if (ws !== socket) return;
     connected.value = false;
@@ -85,12 +84,7 @@ export function connect() {
   ws.onerror = () => ws?.close();
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (msg.type === "system") system.value = msg.data;
-    if (msg.type === "pods") pods.value = msg.data;
-    if (msg.type === "security") security.value = msg.data;
-    if (msg.type === "health") services.value = msg.data;
-    if (msg.type === "nginx") nginxStats.value = msg.data;
-    if (msg.type === "alerts") activeAlerts.value = msg.data;
+    if (Object.hasOwn(FEEDS, msg.type)) FEEDS[msg.type].value = msg.data;
   };
 }
 
@@ -146,7 +140,7 @@ export const loadClusters = () =>
   });
 
 const rowName = (row: Row) => (row.namespace ? `${row.namespace}/${row.name}` : row.name);
-export async function each(question: string, doing: string, rows: Row[], run: (row: Row) => Promise<unknown>) {
+async function each(question: string, doing: string, rows: Row[], run: (row: Row) => Promise<unknown>) {
   const names = rows.map(rowName);
   const several = names.length > 1;
   if (!names.length || !(await approve(`${question} ${several ? `these ${names.length}` : names[0]}?`, several ? names.join("\n") : ""))) return false;

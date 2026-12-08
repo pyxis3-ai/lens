@@ -8,6 +8,7 @@ import type { NginxAttack } from "../lib/types";
 
 const expandedRow = ref(-1);
 const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.message))?.message ?? a.rules?.[0]?.message ?? "";
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -35,18 +36,7 @@ const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.m
 
     <div v-if="attacks.length" class="overflow-x-auto">
       <table class="data">
-        <thead>
-          <tr>
-            <th>AGE</th>
-            <th>IP</th>
-            <th>ST</th>
-            <th>METHOD</th>
-            <th>HOST</th>
-            <th>URI</th>
-            <th title="The firewall rule that stopped the request">RULE</th>
-            <th>UA</th>
-          </tr>
-        </thead>
+        <Heads :of="['AGE', 'IP', 'ST', 'METHOD', 'HOST', 'URI', ['RULE', '', 'The firewall rule that stopped the request'], 'UA']" />
         <tbody>
           <template v-for="(a, i) in attacks" :key="i">
             <tr class="cursor-pointer" :class="expandedRow === i ? 'bg-zinc-800/30' : 'row-hover'" @click="expandedRow = expandedRow === i ? -1 : i">

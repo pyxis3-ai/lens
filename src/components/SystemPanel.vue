@@ -14,18 +14,16 @@ const open = (tab: Tab) => (panelTab.value = panelTab.value === tab ? null : tab
   <div v-if="system" class="flex items-center gap-3">
     <button class="metric gap-3" :class="{ 'tab-on': panelTab === 'node' }" title="The node: cores, memory, network, load and the pods using most" @click.stop="open('node')">
       <span v-if="nodeFaults" class="text-red-400" title="Node conditions that need attention">{{ nodeFaults }}</span>
-      <span class="flex items-center gap-1" title="CPU">
-        <Cpu :size="13" class="text-zinc-500" />
+      <span
+        v-for="[title, icon, percent] in [['CPU', Cpu, system.cpu.percent] as const, ['Memory', MemoryStick, system.memory.percent] as const]"
+        :key="title"
+        class="flex items-center gap-1"
+        :title="title"
+      >
+        <component :is="icon" :size="13" class="text-zinc-500" />
         <span class="h-3 bg-zinc-800 rounded-sm w-12 overflow-hidden relative">
-          <span :class="barColor(system.cpu.percent)" class="block h-full" :style="{ width: system.cpu.percent + '%' }" />
-          <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ system.cpu.percent }}%</span>
-        </span>
-      </span>
-      <span class="flex items-center gap-1" title="Memory">
-        <MemoryStick :size="13" class="text-zinc-500" />
-        <span class="h-3 bg-zinc-800 rounded-sm w-12 overflow-hidden relative">
-          <span :class="barColor(system.memory.percent)" class="block h-full" :style="{ width: system.memory.percent + '%' }" />
-          <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ system.memory.percent }}%</span>
+          <span :class="barColor(percent)" class="block h-full" :style="{ width: percent + '%' }" />
+          <span class="absolute inset-0 flex items-center justify-center text-[9px] text-zinc-300 mix-blend-difference">{{ percent }}%</span>
         </span>
       </span>
       <span class="flex items-center gap-1" title="Swap">

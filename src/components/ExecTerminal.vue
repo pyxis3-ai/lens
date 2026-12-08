@@ -7,100 +7,57 @@ import "@xterm/xterm/css/xterm.css";
 const props = defineProps<{ path: string }>();
 const termEl = ref<HTMLElement | null>(null);
 let terminal: Terminal | null = null;
-let fitAddon: FitAddon | null = null;
 let ws: WebSocket | null = null;
 let resizeObserver: ResizeObserver | null = null;
 
+const COLORS = { black: "#18181b", red: "#f87171", green: "#34d399", yellow: "#fbbf24", blue: "#60a5fa", magenta: "#c084fc", cyan: "#22d3ee", white: "#d4d4d8" };
+const BRIGHT = {
+  brightBlack: "#52525b",
+  brightRed: "#fca5a5",
+  brightGreen: "#6ee7b7",
+  brightYellow: "#fde68a",
+  brightBlue: "#93c5fd",
+  brightMagenta: "#d8b4fe",
+  brightCyan: "#67e8f9",
+  brightWhite: "#fafafa",
+};
+const THEME = { background: "#09090b", foreground: "#d4d4d8", cursor: "#10b981", selectionBackground: "#10b98133", ...COLORS, ...BRIGHT };
+
 function connect() {
   cleanup();
-
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const url = `${proto}//${location.host}${props.path}`;
-
-  terminal = new Terminal({
-    cursorBlink: true,
-    fontSize: 12,
-    fontFamily: "'JetBrains Mono', monospace",
-    theme: {
-      background: "#09090b",
-      foreground: "#d4d4d8",
-      cursor: "#10b981",
-      selectionBackground: "#10b98133",
-      black: "#18181b",
-      red: "#f87171",
-      green: "#34d399",
-      yellow: "#fbbf24",
-      blue: "#60a5fa",
-      magenta: "#c084fc",
-      cyan: "#22d3ee",
-      white: "#d4d4d8",
-      brightBlack: "#52525b",
-      brightRed: "#fca5a5",
-      brightGreen: "#6ee7b7",
-      brightYellow: "#fde68a",
-      brightBlue: "#93c5fd",
-      brightMagenta: "#d8b4fe",
-      brightCyan: "#67e8f9",
-      brightWhite: "#fafafa",
-    },
-  });
-
-  fitAddon = new FitAddon();
-  terminal.loadAddon(fitAddon);
+  const term = (terminal = new Terminal({ cursorBlink: true, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", theme: THEME }));
+  const fitAddon = new FitAddon();
+  term.loadAddon(fitAddon);
 
   nextTick(() => {
-    if (!termEl.value || !terminal) return;
-
-    terminal.open(termEl.value);
-    fitAddon!.fit();
-
+    if (!termEl.value || terminal !== term) return;
+    term.open(termEl.value);
+    fitAddon.fit();
     resizeObserver = new ResizeObserver(() => {
       try {
-        fitAddon?.fit();
+        fitAddon.fit();
       } catch {}
     });
     resizeObserver.observe(termEl.value);
 
-    terminal.onResize(({ cols, rows }) => {
-      if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "resize", cols, rows }));
-      }
-    });
-
-    ws = new WebSocket(url);
-    ws.onopen = () => {
-      if (terminal) {
-        ws!.send(JSON.stringify({ type: "resize", cols: terminal.cols, rows: terminal.rows }));
-      }
-    };
-    ws.onmessage = (e) => {
-      terminal?.write(e.data);
-    };
-    ws.onclose = () => {
-      terminal?.write("\r\n\x1b[90m[disconnected]\x1b[0m\r\n");
-    };
-    ws.onerror = () => {
-      terminal?.write("\r\n\x1b[31m[connection error]\x1b[0m\r\n");
-    };
-
-    terminal.onData((data) => {
-      if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(data);
-      }
-    });
-
-    terminal.focus();
+    const socket = (ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${props.path}`));
+    const send = (data: string) => socket.readyState === WebSocket.OPEN && socket.send(data);
+    const resize = () => send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+    term.onResize(resize);
+    term.onData(send);
+    socket.onopen = resize;
+    socket.onmessage = (e) => term.write(e.data);
+    socket.onclose = () => term.write("\r\n\x1b[90m[disconnected]\x1b[0m\r\n");
+    socket.onerror = () => term.write("\r\n\x1b[31m[connection error]\x1b[0m\r\n");
+    term.focus();
   });
 }
 
 function cleanup() {
   resizeObserver?.disconnect();
-  resizeObserver = null;
   ws?.close();
-  ws = null;
   terminal?.dispose();
-  terminal = null;
-  fitAddon = null;
+  resizeObserver = ws = terminal = null;
 }
 
 watch(() => props.path, connect, { immediate: true });

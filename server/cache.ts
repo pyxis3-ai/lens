@@ -5,15 +5,8 @@ export function memo<T>(ttl: number, fn: () => Promise<T>) {
   return (force = false): Promise<T> => {
     if (pending) return pending;
     if (!force && at && Date.now() - at < ttl) return Promise.resolve(value);
-    pending = fn()
-      .then((v) => {
-        value = v;
-        at = Date.now();
-        return v;
-      })
-      .finally(() => {
-        pending = null;
-      });
-    return pending;
+    return (pending = fn()
+      .then((v) => ((at = Date.now()), (value = v)))
+      .finally(() => (pending = null)));
   };
 }

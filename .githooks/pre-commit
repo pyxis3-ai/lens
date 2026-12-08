@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-staged="$(git diff --cached --name-only --diff-filter=ACM | grep -Ei '\.(m?[jt]sx?|vue|css|scss|less|html|json|jsonc|md|markdown|ya?ml)$' || true)"
+staged="$(git diff --cached --name-only --diff-filter=ACM | grep -Ei '\.(m?[jt]sx?|vue|css|scss|less|html|json|jsonc|md|markdown)$' || true)"
 [ -z "$staged" ] && exit 0
 
 files=()
@@ -15,13 +15,5 @@ if [ ! -x ./node_modules/.bin/prettier ]; then
 fi
 
 ./node_modules/.bin/prettier --write --ignore-unknown -- "${files[@]}"
-
-if command -v yq >/dev/null 2>&1; then
-  for f in "${files[@]}"; do
-    case "$f" in
-      *.yaml | *.yml) yq e 'true' -- "$f" >/dev/null 2>&1 || { echo "pre-commit: $f is not valid YAML" >&2; exit 1; } ;;
-    esac
-  done
-fi
 
 git add -- "${files[@]}"

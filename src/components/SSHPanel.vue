@@ -6,6 +6,7 @@ import ExpandableList from "./ExpandableList.vue";
 import Ip from "./Ip.vue";
 
 onMounted(loadSSH);
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -43,15 +44,7 @@ onMounted(loadSSH);
     <div v-if="sshAttacks.signIns.length" class="card overflow-x-auto">
       <div class="text-zinc-500 mb-1">ACCEPTED SIGN-INS ({{ sshAttacks.signIns.length }})</div>
       <table class="data">
-        <thead>
-          <tr>
-            <th>LAST</th>
-            <th>ADDRESS</th>
-            <th>USER</th>
-            <th>KEY</th>
-            <th class="text-right">TIMES</th>
-          </tr>
-        </thead>
+        <Heads :of="['LAST', 'ADDRESS', 'USER', 'KEY', ['TIMES', 'text-right']]" />
         <tbody>
           <tr v-for="s in sshAttacks.signIns" :key="s.ip + s.user + s.key" class="row-hover">
             <td class="text-zinc-600 whitespace-nowrap" :title="s.last">{{ timeAgo(s.last) }}</td>
@@ -66,14 +59,7 @@ onMounted(loadSSH);
 
     <div v-if="sshAttacks.recent?.length" class="overflow-x-auto">
       <table class="data">
-        <thead>
-          <tr>
-            <th>AGE</th>
-            <th>IP</th>
-            <th>USER</th>
-            <th>TYPE</th>
-          </tr>
-        </thead>
+        <Heads :of="['AGE', 'IP', 'USER', 'TYPE']" />
         <tbody>
           <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover">
             <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>

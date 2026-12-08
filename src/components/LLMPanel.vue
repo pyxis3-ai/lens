@@ -4,29 +4,20 @@ import { onMounted, computed } from "vue";
 import { llmEndpoints, llmLoading, loadLLM, namespaceFilter } from "../lib/ws";
 import Failed from "./Failed.vue";
 
-onMounted(() => {
-  if (llmEndpoints.value.length === 0) loadLLM();
-});
+onMounted(() => llmEndpoints.value.length || loadLLM());
 
 const filtered = computed(() => (namespaceFilter.value ? llmEndpoints.value.filter((e) => e.namespace === namespaceFilter.value) : llmEndpoints.value));
-
 const totalModels = computed(() => new Set(filtered.value.flatMap((e) => e.models)).size);
-
-function runtimeColor(rt: string): string {
-  if (rt === "vllm") return "text-emerald-400";
-  if (rt === "tgi") return "text-amber-400";
-  if (rt === "llama.cpp") return "text-orange-400";
-  if (rt === "ollama") return "text-blue-400";
-  if (rt === "sglang") return "text-fuchsia-400";
-  if (rt === "triton") return "text-cyan-400";
-  return "text-zinc-500";
-}
-
-function latencyColor(ms: number): string {
-  if (ms < 50) return "text-emerald-400";
-  if (ms < 200) return "text-amber-400";
-  return "text-red-400";
-}
+const RUNTIME_COLORS: Record<string, string> = {
+  vllm: "text-emerald-400",
+  tgi: "text-amber-400",
+  "llama.cpp": "text-orange-400",
+  ollama: "text-blue-400",
+  sglang: "text-fuchsia-400",
+  triton: "text-cyan-400",
+};
+const latencyColor = (ms: number) => (ms < 50 ? "text-emerald-400" : ms < 200 ? "text-amber-400" : "text-red-400");
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -49,33 +40,19 @@ function latencyColor(ms: number): string {
 
     <div v-else class="overflow-x-auto">
       <table class="data">
-        <thead>
-          <tr>
-            <th>NS</th>
-            <th>SERVICE</th>
-            <th class="text-right">PORT</th>
-            <th>RUNTIME</th>
-            <th>MODELS</th>
-            <th class="text-right">LATENCY</th>
-            <th>IMAGE</th>
-          </tr>
-        </thead>
+        <Heads :of="['NS', 'SERVICE', ['PORT', 'text-right'], 'RUNTIME', 'MODELS', ['LATENCY', 'text-right'], 'IMAGE']" />
         <tbody>
           <tr v-for="e in filtered" :key="`${e.namespace}/${e.service}:${e.port}`" class="row-hover">
             <td class="text-zinc-500">{{ e.namespace }}</td>
             <td class="text-zinc-300">{{ e.service }}</td>
             <td class="text-right text-zinc-400">{{ e.port }}</td>
-            <td class="font-medium" :class="runtimeColor(e.runtime)">{{ e.runtime }}</td>
+            <td class="font-medium" :class="RUNTIME_COLORS[e.runtime] ?? 'text-zinc-500'">{{ e.runtime }}</td>
             <td class="text-zinc-400 max-w-md">
-              <span v-for="(m, idx) in e.models.slice(0, 3)" :key="m" class="inline-block bg-zinc-800/60 px-1.5 py-0.5 rounded mr-1 text-zinc-300">
-                {{ m }}<template v-if="idx === 2 && e.models.length > 3"></template>
-              </span>
+              <span v-for="m in e.models.slice(0, 3)" :key="m" class="inline-block bg-zinc-800/60 px-1.5 py-0.5 rounded mr-1 text-zinc-300">{{ m }}</span>
               <span v-if="e.models.length > 3" class="text-zinc-600">+{{ e.models.length - 3 }}</span>
             </td>
             <td class="text-right font-mono" :class="latencyColor(e.latencyMs)">{{ e.latencyMs }}ms</td>
-            <td class="text-zinc-600 max-w-64 truncate" :title="e.servedBy">
-              {{ e.servedBy || "-" }}
-            </td>
+            <td class="text-zinc-600 max-w-64 truncate" :title="e.servedBy">{{ e.servedBy || "-" }}</td>
           </tr>
         </tbody>
       </table>

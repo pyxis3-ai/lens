@@ -27,9 +27,7 @@ export function addClient(ws: any) {
   for (const { to, msg } of LATEST.values()) if (!to || to === ws.data.cluster) ws.send(msg);
   if (ws.data.cluster !== HOME) void podsOf(ws.data.cluster);
 }
-export function removeClient(ws: any) {
-  WS_CLIENTS.delete(ws);
-}
+export const removeClient = (ws: any) => WS_CLIENTS.delete(ws);
 
 export function broadcast(type: string, data: any, cluster = HOME) {
   const msg = JSON.stringify({ type, data, ts: Date.now() });
@@ -45,10 +43,7 @@ export function broadcast(type: string, data: any, cluster = HOME) {
   }
 }
 
-interface Threshold {
-  warn: number;
-  crit: number;
-}
+type Threshold = { warn: number; crit: number };
 
 const thresholds: Record<string, Threshold> = {
   cpu: { warn: 75, crit: 90 },
@@ -60,9 +55,7 @@ const thresholds: Record<string, Threshold> = {
 };
 for (const [id, t] of Object.entries(store.getThresholds())) thresholds[id] = t;
 
-export function getThresholds() {
-  return { ...thresholds };
-}
+export const getThresholds = () => ({ ...thresholds });
 
 export function updateThreshold(id: string, warnValue: unknown, critValue: unknown): { ok: boolean; error?: string } {
   if (!thresholds[id]) return { ok: false, error: "no such threshold" };
@@ -128,14 +121,17 @@ async function notify(text: string) {
   }
 }
 
-function levelCheck(prefix: string, value: number, th: Threshold, msg: string) {
-  if (value > th.crit) fire(`${prefix}-crit`, "critical", msg);
-  else if (value > th.warn) fire(`${prefix}-warn`, "warning", msg);
+function level(prefix: string, crit: boolean, warn: boolean, msg: string) {
+  if (crit) fire(`${prefix}-crit`, "critical", msg);
+  else if (warn) fire(`${prefix}-warn`, "warning", msg);
   else {
     resolve(`${prefix}-crit`);
     resolve(`${prefix}-warn`);
   }
 }
+const levelCheck = (prefix: string, value: number, th: Threshold, msg: string) => level(prefix, value > th.crit, value > th.warn, msg);
+const when = (id: string, on: boolean, severity: "warning" | "critical", msg: string) => (on ? fire(id, severity, msg) : resolve(id));
+const first = (pods: any[], of = (p: any) => p.name) => pods.slice(0, 3).map(of).join(", ");
 
 function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   if (!system) return;
@@ -152,39 +148,17 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
 
   if (!pods?.length) return;
 
-  const names = (list: any[]) =>
-    list
-      .map((p) => p.name)
-      .slice(0, 3)
-      .join(", ");
   const notReady = pods.filter((p) => p.status !== "Succeeded" && (p.status !== "Running" || !p.ready));
-  if (notReady.length) fire("pods-notready", "warning", `${notReady.length} pods not ready: ${names(notReady)}`);
-  else resolve("pods-notready");
-
+  when("pods-notready", !!notReady.length, "warning", `${notReady.length} pods not ready: ${first(notReady)}`);
   const oomPods = pods.filter((p) => p.lastTermination?.reason === "OOMKilled" && !(p.status === "Running" && p.ready));
-  if (oomPods.length) fire("pods-oom", "critical", `OOMKilled: ${names(oomPods)}`);
-  else resolve("pods-oom");
-
+  when("pods-oom", !!oomPods.length, "critical", `OOMKilled: ${first(oomPods)}`);
   const crashLoop = pods.filter((p) => p.restarts > config.crashLoopThreshold);
-  if (crashLoop.length)
-    fire(
-      "pods-crash",
-      "warning",
-      `Crash looping: ${crashLoop
-        .map((p) => `${p.name}(${p.restarts})`)
-        .slice(0, 3)
-        .join(", ")}`,
-    );
-  else resolve("pods-crash");
-
+  when("pods-crash", !!crashLoop.length, "warning", `Crash looping: ${first(crashLoop, (p) => `${p.name}(${p.restarts})`)}`);
   const noLimits = pods.filter((p) => p.containers?.some((c: any) => !c.limits?.memory && !c.limits?.cpu));
-  if (noLimits.length > config.noLimitsThreshold) fire("pods-nolimits", "warning", `${noLimits.length} pods without resource limits`);
-  else resolve("pods-nolimits");
+  when("pods-nolimits", noLimits.length > config.noLimitsThreshold, "warning", `${noLimits.length} pods without resource limits`);
 }
 
-function stealMessage(s: Steal): string {
-  return `The hypervisor took ${s.percent}% of CPU time over the last ${config.stealWindow / 60_000} min; longest pause ${s.longestMs} ms`;
-}
+const stealMessage = (s: Steal) => `The hypervisor took ${s.percent}% of CPU time over the last ${config.stealWindow / 60_000} min; longest pause ${s.longestMs} ms`;
 
 export function stealCondition(s: Steal, warn: number, previous: string, now: string) {
   const status = s.percent > warn ? "True" : "False";
@@ -213,20 +187,13 @@ async function publishSteal(s: Steal) {
   }
 }
 
-function getActiveAlerts(): Alert[] {
-  return [...activeAlerts.values()];
-}
+const getActiveAlerts = (): Alert[] => [...activeAlerts.values()];
 
 async function checkCertExpiry() {
   for (const cert of await k8s.list("certificate")) {
     if (!cert.notAfter) continue;
     const daysLeft = Math.floor((new Date(cert.notAfter).getTime() - Date.now()) / 86400_000);
-    if (daysLeft < config.certCritDays) fire(`cert-${cert.name}-crit`, "critical", `Cert ${cert.name} expires in ${daysLeft}d`);
-    else if (daysLeft < config.certWarnDays) fire(`cert-${cert.name}-warn`, "warning", `Cert ${cert.name} expires in ${daysLeft}d`);
-    else {
-      resolve(`cert-${cert.name}-crit`);
-      resolve(`cert-${cert.name}-warn`);
-    }
+    level(`cert-${cert.name}`, daysLeft < config.certCritDays, daysLeft < config.certWarnDays, `Cert ${cert.name} expires in ${daysLeft}d`);
   }
 }
 
@@ -241,11 +208,7 @@ function loop(interval: number, fn: () => Promise<unknown>, label: string) {
 let lastAttackTs = 0;
 let minute: SystemMetrics[] = [];
 
-async function evaluateHost() {
-  const m = await machine();
-  if (m?.rebootRequired) fire("reboot-required", "warning", "The server needs a reboot to finish its updates");
-  else resolve("reboot-required");
-}
+const evaluateHost = async () => when("reboot-required", !!(await machine())?.rebootRequired, "warning", "The server needs a reboot to finish its updates");
 
 export function startMonitoring() {
   loop(
@@ -297,12 +260,9 @@ export function startMonitoring() {
     config.attackStoreInterval,
     async () => {
       const { attacks } = await nginx.attacks(50);
-      const fresh = attacks.filter((a) => {
-        const ts = new Date(a.time).getTime();
-        return !isNaN(ts) && ts > lastAttackTs;
-      });
+      const fresh = attacks.filter((a) => Date.parse(a.time) > lastAttackTs);
       for (const a of fresh) store.saveAttack(a);
-      if (fresh.length) lastAttackTs = Math.max(...fresh.map((a) => new Date(a.time).getTime()));
+      lastAttackTs = Math.max(lastAttackTs, ...fresh.map((a) => Date.parse(a.time)));
     },
     "attacks",
   );

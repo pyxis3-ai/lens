@@ -8,7 +8,5 @@ const expanded = ref(false);
   <template v-for="(item, i) in expanded ? items : items.slice(0, limit)" :key="i">
     <slot :item="item" />
   </template>
-  <button v-if="items.length > limit" @click="expanded = !expanded" class="icon-btn">
-    {{ expanded ? "less" : `+${items.length - limit}` }}
-  </button>
+  <button v-if="items.length > limit" @click="expanded = !expanded" class="icon-btn">{{ expanded ? "less" : `+${items.length - limit}` }}</button>
 </template>

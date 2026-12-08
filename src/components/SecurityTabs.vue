@@ -15,9 +15,7 @@ const view = ref<(typeof VIEWS)[number]>("fail2ban");
 <template>
   <div>
     <div class="strip gap-1 mb-2">
-      <button v-for="t in VIEWS" :key="t" @click="view = t" :class="{ 'tab-on': view === t }" class="tab">
-        {{ t }}
-      </button>
+      <button v-for="t in VIEWS" :key="t" @click="view = t" :class="{ 'tab-on': view === t }" class="tab">{{ t }}</button>
       <button @click="(loadAttacks(), loadSSH())" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
     <Failed :of="['attacks', 'SSH sign-ins', 'bans', 'where addresses are from']" />

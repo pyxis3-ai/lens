@@ -14,7 +14,8 @@ const props = defineProps<{ pods: Pod[] }>();
 const focused = ref(-1);
 const expandedPod = ref<string | null>(null);
 const selectedPod = ref<string | null>(null);
-const drillMode = ref<"logs" | "exec" | "attach" | "describe">("logs");
+const DRILLS = { logs: [ScrollText, "Logs"], exec: [Terminal, "Shell"], attach: [Cable, "Attach to the container's own process"], describe: [FileText, "Describe and edit"] } as const;
+const drillMode = ref<keyof typeof DRILLS>("logs");
 const editing = ref(false);
 const drillHead = ref<HTMLElement | null>(null);
 const execContainer = ref("");
@@ -22,11 +23,8 @@ const sortField = ref<"namespace" | "cpu" | "memory" | "restarts" | "name">("nam
 const sortDesc = ref(false);
 
 function toggleSort(field: typeof sortField.value) {
-  if (sortField.value === field) sortDesc.value = !sortDesc.value;
-  else {
-    sortField.value = field;
-    sortDesc.value = true;
-  }
+  sortDesc.value = sortField.value !== field || !sortDesc.value;
+  sortField.value = field;
 }
 
 async function resetRestarts() {
@@ -48,20 +46,15 @@ function restartOwner(pod: Pod) {
   restartAll(kind, [{ namespace: pod.namespace, name: kind === "deployment" ? pod.ownerName.replace(/-[a-z0-9]+$/, "") : pod.ownerName }]);
 }
 
-function podKey(pod: Pod) {
-  return `${pod.namespace}/${pod.name}`;
-}
+const podKey = (pod: Pod) => `${pod.namespace}/${pod.name}`;
+const expand = (pod: Pod) => (expandedPod.value = expandedPod.value === podKey(pod) ? null : podKey(pod));
 
 function selectRow(pod: Pod) {
-  const key = podKey(pod);
-  if (selectedPod.value === key) {
-    selectedPod.value = null;
-  } else {
-    selectedPod.value = key;
-    drillMode.value = "logs";
-    execContainer.value = pod.containers[0]?.name || "";
-    nextTick(() => document.querySelector("[data-pod-drill]")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
+  if (selectedPod.value === podKey(pod)) return (selectedPod.value = null);
+  selectedPod.value = podKey(pod);
+  drillMode.value = "logs";
+  execContainer.value = pod.containers[0]?.name || "";
+  nextTick(() => document.querySelector("[data-pod-drill]")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 }
 
 const selected = computed(() => props.pods.find((p) => podKey(p) === selectedPod.value));
@@ -69,52 +62,22 @@ const containerNames = computed(() => selected.value?.containers.map((c) => c.na
 const socket = (kind: "exec" | "attach") =>
   `/ws/${kind}?namespace=${encodeURIComponent(selected.value!.namespace)}&pod=${encodeURIComponent(selected.value!.name)}&container=${encodeURIComponent(execContainer.value)}&cluster=${encodeURIComponent(cluster.value)}`;
 
-function pctOfReq(pod: Pod, type: "cpu" | "mem"): string {
-  if (type === "cpu") {
-    const used = cpuMillis(pod.cpu);
-    const req = pod.containers.reduce((s, c) => s + cpuMillis(c.requests.cpu), 0);
-    return req > 0 ? `${Math.round((used / req) * 100)}` : "-";
-  }
-  const used = pod.memory || 0;
-  const req = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0);
-  return req > 0 ? `${Math.round((used / req) * 100)}` : "-";
-}
+const used = (pod: Pod, of: "cpu" | "memory") => (of === "cpu" ? cpuMillis(pod.cpu) : pod.memory || 0);
+const requested = (pod: Pod, of: "cpu" | "memory") => pod.containers.reduce((s, c) => s + (of === "cpu" ? cpuMillis(c.requests.cpu) : c.requests.memory || 0), 0);
+const pctOfReq = (pod: Pod, of: "cpu" | "memory") => (requested(pod, of) > 0 ? `${Math.round((used(pod, of) / requested(pod, of)) * 100)}` : "-");
+const pctColor = (val: string) => (val === "-" ? "text-zinc-600" : Number(val) > 90 ? "text-red-400" : Number(val) > 70 ? "text-amber-400" : "text-zinc-500");
+const cpuDisplay = (pod: Pod) => pod.cpu ?? (requested(pod, "cpu") > 0 ? `~${requested(pod, "cpu").toFixed(0)}m` : "-");
+const memDisplay = (pod: Pod) => (pod.memory ? formatBytes(pod.memory) : requested(pod, "memory") > 0 ? `~${formatBytes(requested(pod, "memory"))}` : "-");
 
-function pctColor(val: string): string {
-  const n = parseInt(val);
-  if (isNaN(n)) return "text-zinc-600";
-  if (n > 90) return "text-red-400";
-  if (n > 70) return "text-amber-400";
-  return "text-zinc-500";
-}
-
-function cpuDisplay(pod: Pod): string {
-  if (pod.cpu !== null) return pod.cpu;
-  const totalReq = pod.containers.reduce((s, c) => s + cpuMillis(c.requests.cpu), 0);
-  return totalReq > 0 ? `~${totalReq.toFixed(0)}m` : "-";
-}
-
-function memDisplay(pod: Pod): string {
-  if (pod.memory !== null && pod.memory > 0) return formatBytes(pod.memory);
-  const totalReq = pod.containers.reduce((s, c) => s + (c.requests.memory || 0), 0);
-  return totalReq > 0 ? `~${formatBytes(totalReq)}` : "-";
-}
-
-const sorted = computed(() => {
-  const list = [...props.pods];
-  list.sort((a, b) => {
-    if (a.status !== "Running" && b.status === "Running") return -1;
-    if (a.status === "Running" && b.status !== "Running") return 1;
-    let cmp = 0;
-    if (sortField.value === "cpu") cmp = cpuMillis(a.cpu) - cpuMillis(b.cpu);
-    else if (sortField.value === "memory") cmp = (a.memory || 0) - (b.memory || 0);
-    else if (sortField.value === "restarts") cmp = a.restarts - b.restarts;
-    else if (sortField.value === "name") cmp = a.name.localeCompare(b.name);
-    else cmp = a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name);
-    return sortDesc.value ? -cmp : cmp;
-  });
-  return list;
-});
+const ORDER: Record<typeof sortField.value, (a: Pod, b: Pod) => number> = {
+  cpu: (a, b) => used(a, "cpu") - used(b, "cpu"),
+  memory: (a, b) => used(a, "memory") - used(b, "memory"),
+  restarts: (a, b) => a.restarts - b.restarts,
+  name: (a, b) => a.name.localeCompare(b.name),
+  namespace: (a, b) => a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name),
+};
+const running = (pod: Pod) => Number(pod.status === "Running");
+const sorted = computed(() => [...props.pods].sort((a, b) => running(a) - running(b) || ORDER[sortField.value](a, b) * (sortDesc.value ? -1 : 1)));
 
 const colCount = 14;
 const marks = useMarks(() => sorted.value, podKey);
@@ -134,23 +97,13 @@ function onKeydown(e: KeyboardEvent) {
     return;
   }
   if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, .xterm")) return;
-  if (e.key === "j" || e.key === "ArrowDown") {
+  if (["j", "ArrowDown", "k", "ArrowUp"].includes(e.key)) {
     e.preventDefault();
-    focused.value = Math.min(focused.value + 1, sorted.value.length - 1);
-    return;
-  }
-  if (e.key === "k" || e.key === "ArrowUp") {
-    e.preventDefault();
-    focused.value = Math.max(focused.value - 1, 0);
-    return;
+    return (focused.value = e.key === "j" || e.key === "ArrowDown" ? Math.min(focused.value + 1, sorted.value.length - 1) : Math.max(focused.value - 1, 0));
   }
   const pod = sorted.value[focused.value];
   if (e.key === "Enter" && pod) return selectRow(pod);
-  if (e.key === "x" && pod) {
-    const key = podKey(pod);
-    expandedPod.value = expandedPod.value === key ? null : key;
-    return;
-  }
+  if (e.key === "x" && pod) return expand(pod);
   const at = pod ?? selected.value;
   if (e.key === " " && pod) {
     e.preventDefault();
@@ -203,20 +156,14 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               @click="selectRow(pod)"
               data-pod-row
               class="cursor-pointer transition-colors"
-              :class="[
-                selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : '',
-                focused === idx && selectedPod !== podKey(pod) ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : '',
-                selectedPod !== podKey(pod) && focused !== idx ? 'row-hover' : '',
-              ]"
+              :class="selectedPod === podKey(pod) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : focused === idx ? 'bg-zinc-800/30 border-l-2 border-l-zinc-600' : 'row-hover'"
             >
               <td @click.stop><input type="checkbox" class="accent-emerald-500" :checked="marked.has(podKey(pod))" @change="marks.toggle(pod)" /></td>
               <td :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
               <td class="text-zinc-500 truncate">{{ pod.namespace }}</td>
               <td class="text-zinc-300 truncate">
                 {{ pod.name }}
-                <button v-if="pod.containers.length > 1" @click.stop="expandedPod = expandedPod === podKey(pod) ? null : podKey(pod)" class="ml-1 text-zinc-600 hover:text-zinc-400">
-                  {{ expandedPod === podKey(pod) ? "▾" : "▸" }}{{ pod.containers.length }}
-                </button>
+                <button v-if="pod.containers.length > 1" @click.stop="expand(pod)" class="ml-1 icon-btn">{{ expandedPod === podKey(pod) ? "▾" : "▸" }}{{ pod.containers.length }}</button>
               </td>
               <td class="text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
               <td :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
@@ -224,7 +171,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               <td class="text-right" :class="[cpuMillis(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
               <td class="text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>
               <td class="text-right" :class="[(pod.memory || 0) > 1073741824 ? 'text-amber-400' : 'text-zinc-500', pod.memory === null ? 'italic' : '']">{{ memDisplay(pod) }}</td>
-              <td class="text-right" :class="pctColor(pctOfReq(pod, 'mem'))">{{ pctOfReq(pod, "mem") }}</td>
+              <td class="text-right" :class="pctColor(pctOfReq(pod, 'memory'))">{{ pctOfReq(pod, "memory") }}</td>
               <td class="text-zinc-600">{{ pod.ip }}</td>
               <td class="text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
               <td class="text-right">
@@ -253,17 +200,8 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               <td :colspan="colCount" class="p-0">
                 <div class="drill-head">
                   <div class="flex gap-0.5">
-                    <button @click.stop="drillMode = 'logs'" :class="{ 'tab-on': drillMode === 'logs' }" class="tab" title="Logs">
-                      <ScrollText :size="13" />
-                    </button>
-                    <button @click.stop="drillMode = 'exec'" :class="{ 'tab-on': drillMode === 'exec' }" class="tab" title="Shell">
-                      <Terminal :size="13" />
-                    </button>
-                    <button @click.stop="drillMode = 'attach'" :class="{ 'tab-on': drillMode === 'attach' }" class="tab" title="Attach to the container's own process">
-                      <Cable :size="13" />
-                    </button>
-                    <button @click.stop="drillMode = 'describe'" :class="{ 'tab-on': drillMode === 'describe' }" class="tab" title="Describe and edit">
-                      <FileText :size="13" />
+                    <button v-for="([icon, title], mode) in DRILLS" :key="mode" @click.stop="drillMode = mode" :class="{ 'tab-on': drillMode === mode }" class="tab" :title="title">
+                      <component :is="icon" :size="13" />
                     </button>
                   </div>
                   <select v-if="(drillMode === 'exec' || drillMode === 'attach') && containerNames.length > 1" v-model="execContainer" @click.stop class="field">

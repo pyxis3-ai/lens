@@ -1,26 +1,9 @@
-export interface Steal {
-  percent: number;
-  longestMs: number;
-  samples: number;
-}
-export interface History {
-  hours: number;
-  bucket: number;
-  points: ({ ts: number } & Record<string, number>)[];
-}
-export interface Geo {
-  country: string;
-  place: string;
-  network: string;
-}
-export interface Machine {
-  updates: number | null;
-  rebootRequired: boolean;
-  rebootPackages: string[];
-  banJail: string;
-}
+export type Steal = { percent: number; longestMs: number; samples: number };
+export type History = { hours: number; bucket: number; points: ({ ts: number } & Record<string, number>)[] };
+export type Geo = { country: string; place: string; network: string };
+export type Machine = { updates: number | null; rebootRequired: boolean; rebootPackages: string[]; banJail: string };
 
-export interface DiskReport {
+export type DiskReport = {
   available: boolean;
   scanning: boolean;
   scannedAt: number;
@@ -29,9 +12,9 @@ export interface DiskReport {
   images: { digest: string; names: string[]; refs: string[]; bytes: number; used: boolean }[];
   backups: { cronJob: string; schedule: string | null; suspended: boolean; lastRun: string | null; lastSuccess: string | null; snapshots: number; newest: string | null; bytes: number | null } | null;
   error?: string;
-}
+};
 
-export interface SystemMetrics {
+export type SystemMetrics = {
   cpu: { percent: number; cores: number; perCore: number[]; load1: number; load5: number; load15: number; steal: Steal | null };
   memory: { total: number; used: number; available: number; percent: number; buffers: number; cached: number };
   swap: { total: number; used: number; percent: number };
@@ -39,9 +22,9 @@ export interface SystemMetrics {
   network: { rxBytes: number; txBytes: number; rxRate: number; txRate: number; connections: number };
   uptime: number;
   processes: number;
-}
+};
 
-interface ContainerInfo {
+type ContainerInfo = {
   name: string;
   ready: boolean;
   restarts: number;
@@ -51,9 +34,9 @@ interface ContainerInfo {
   requests: { cpu: string | null; memory: number | null };
   limits: { cpu: string | null; memory: number | null };
   image: string;
-}
+};
 
-export interface Pod {
+export type Pod = {
   namespace: string;
   name: string;
   labels: Record<string, string>;
@@ -74,9 +57,9 @@ export interface Pod {
   lastTermination: { reason: string; exitCode: number; time: string } | null;
   ownerKind: string;
   ownerName: string;
-}
+};
 
-export interface Node {
+export type Node = {
   namespace: string;
   name: string;
   status: string;
@@ -92,68 +75,17 @@ export interface Node {
   arch: string;
   containerRuntime: string;
   conditions: string[];
-}
+};
 
-interface Fail2banJail {
-  banned: number;
-  totalBanned: number;
-  bannedIPs: string[];
-  probes: number;
-  uniqueProbeIPs: number;
-  probeIPs: string[];
-}
-export interface SecuritySummary {
-  fail2ban: Record<string, Fail2banJail>;
-  totalBanned: number;
-  totalProbes: number;
-}
-export interface NginxAttack {
-  time: string;
-  ip: string;
-  method: string;
-  uri: string;
-  status: number;
-  host: string;
-  ua: string;
-  rules?: { id: string; message: string; data: string }[];
-}
-export interface ServiceHealth {
-  name: string;
-  host: string;
-  namespace: string;
-  status: number;
-  ok: boolean;
-  latency: number;
-  error?: string;
-}
-export interface K8sEvent {
-  namespace: string;
-  type: string;
-  reason: string;
-  message: string;
-  object: string;
-  time: string;
-  count: number;
-}
-export interface Certificate {
-  name: string;
-  namespace: string;
-  age: string;
-  ready: boolean;
-  notAfter: string;
-  renewalTime: string;
-  dnsNames: string[];
-}
-export interface Alert {
-  id: string;
-  level: "warning" | "critical";
-  message: string;
-  ts: number;
-  resolved: boolean;
-  acknowledged: boolean;
-}
+type Fail2banJail = { banned: number; totalBanned: number; bannedIPs: string[]; probes: number; uniqueProbeIPs: number; probeIPs: string[] };
+export type SecuritySummary = { fail2ban: Record<string, Fail2banJail>; totalBanned: number; totalProbes: number };
+export type NginxAttack = { time: string; ip: string; method: string; uri: string; status: number; host: string; ua: string; rules?: { id: string; message: string; data: string }[] };
+export type ServiceHealth = { name: string; host: string; namespace: string; status: number; ok: boolean; latency: number; error?: string };
+export type K8sEvent = { namespace: string; type: string; reason: string; message: string; object: string; time: string; count: number };
+export type Certificate = { name: string; namespace: string; age: string; ready: boolean; notAfter: string; renewalTime: string; dnsNames: string[] };
+export type Alert = { id: string; level: "warning" | "critical"; message: string; ts: number; resolved: boolean; acknowledged: boolean };
 
-export interface NginxStats {
+export type NginxStats = {
   requestsTotal: number;
   totalBytes: number;
   byStatus: Record<string, number>;
@@ -165,15 +97,13 @@ export interface NginxStats {
   avgUpstreamTime: number;
   wafBlocks: number;
   tlsVersions: Record<string, number>;
-}
+};
 
-export interface AlertThresholds {
-  [key: string]: { warn: number; crit: number };
-}
+export type AlertThresholds = { [key: string]: { warn: number; crit: number } };
 
 export type ResourceCol = { h: string; r?: boolean; cls?: string | ((row: any) => string); val: (row: any) => any; sort?: (row: any) => any };
 
-export interface LLMEndpoint {
+export type LLMEndpoint = {
   namespace: string;
   service: string;
   port: number;
@@ -184,4 +114,4 @@ export interface LLMEndpoint {
   runtime: string;
   servedBy?: string;
   error?: string;
-}
+};

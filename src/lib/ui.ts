@@ -1,11 +1,7 @@
 import { computed, reactive, ref } from "vue";
 
 type Dialog = { text: string; detail: string; value: string | null; settle: (answer: string | boolean | null) => void };
-export const ui = reactive({
-  toasts: [] as { id: number; text: string; ok: boolean }[],
-  dialog: null as Dialog | null,
-  failures: {} as Record<string, string>,
-});
+export const ui = reactive({ toasts: [] as { id: number; text: string; ok: boolean }[], dialog: null as Dialog | null, failures: {} as Record<string, string> });
 
 const TOAST_MS = 6000;
 let toastId = 0;
@@ -50,10 +46,7 @@ export function useMarks<T>(rows: () => T[], key: (row: T) => string) {
   return {
     marked,
     chosen: computed(() => rows().filter((r) => marked.value.has(key(r)))),
-    all: computed({
-      get: () => rows().length > 0 && rows().every((r) => marked.value.has(key(r))),
-      set: (on) => (marked.value = new Set(on ? rows().map(key) : [])),
-    }),
+    all: computed({ get: () => rows().length > 0 && rows().every((r) => marked.value.has(key(r))), set: (on) => (marked.value = new Set(on ? rows().map(key) : [])) }),
     toggle: (row: T) => void (marked.value.delete(key(row)) || marked.value.add(key(row))),
     clear: () => (marked.value = new Set()),
   };

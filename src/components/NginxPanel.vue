@@ -7,10 +7,7 @@ import Ip from "./Ip.vue";
 
 const props = defineProps<{ data: NginxStats | null }>();
 
-const sortedHosts = computed(() => {
-  if (!props.data) return [];
-  return Object.entries(props.data.byHost).sort((a, b) => b[1] - a[1]);
-});
+const sortedHosts = computed(() => Object.entries(props.data?.byHost ?? {}).sort((a, b) => b[1] - a[1]));
 </script>
 
 <template>

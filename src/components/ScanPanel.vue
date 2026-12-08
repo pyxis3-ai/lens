@@ -16,6 +16,7 @@ const matching = computed(() => shown(findings.value ?? [], (f) => f.level === "
 const rows = computed(() => matching.value.filter((f) => !hidden.value.has(f.level)));
 const count = (level: string) => matching.value.filter((f) => f.level === level).length;
 const toggle = (level: string) => void (hidden.value.delete(level) || hidden.value.add(level));
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -31,15 +32,7 @@ const toggle = (level: string) => void (hidden.value.delete(level) || hidden.val
     <div v-if="!findings" class="text-zinc-600 animate-pulse">scanning...</div>
     <div v-else class="overflow-x-auto">
       <table class="data">
-        <thead>
-          <tr>
-            <th>LEVEL</th>
-            <th>KIND</th>
-            <th>NS</th>
-            <th>NAME</th>
-            <th>FINDING</th>
-          </tr>
-        </thead>
+        <Heads :of="['LEVEL', 'KIND', 'NS', 'NAME', 'FINDING']" />
         <tbody>
           <tr v-for="(f, i) in rows" :key="i" class="row-hover cursor-pointer" title="Go to it" @click="goTo(f.kind, f.namespace, f.name)">
             <td :class="LEVELS[f.level]">{{ f.level }}</td>

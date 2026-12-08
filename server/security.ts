@@ -1,5 +1,4 @@
 import { readFile } from "fs/promises";
-import { k8s } from "./k8s";
 import { config } from "./config";
 import { bump, topN } from "./util";
 import { isIP } from "net";
@@ -79,48 +78,23 @@ export function parseAuthLog(log: string) {
   };
 }
 
-const refused = (ok: boolean) => ({ ok, error: ok ? undefined : "fail2ban refused" });
+const read = (path: string, what: string) => readFile(path, "utf-8").catch((e) => (console.error(`[security] Failed to read ${what}:`, (e as Error).message), ""));
+const sum = (jails: SecuritySummary["fail2ban"], of: "banned" | "probes") => Object.values(jails).reduce((s, j) => s + (j[of] || 0), 0);
+
+async function set(jail: string, action: string, ip: string) {
+  const ok = (await host(["fail2ban-client", "set", jail, action, ip])).trim() === "1";
+  await security.fail2ban(true);
+  return { ok, error: ok ? undefined : "fail2ban refused" };
+}
 
 export const security = {
   async summary() {
-    const f2b = await this.fail2ban();
-    const totalBanned = Object.values(f2b).reduce((s: number, j: any) => s + (j.banned || 0), 0);
-    const totalProbes = Object.values(f2b).reduce((s: number, j: any) => s + (j.probes || 0), 0);
-    return { fail2ban: f2b, totalBanned, totalProbes };
+    const fail2ban = await this.fail2ban();
+    return { fail2ban, totalBanned: sum(fail2ban, "banned"), totalProbes: sum(fail2ban, "probes") };
   },
-
-  fail2ban: memo(config.fail2banCacheTTL, async () => {
-    let log = "";
-    try {
-      log = await readFile(config.f2bLog, "utf-8");
-    } catch (e) {
-      console.error("[security] Failed to read fail2ban log:", (e as Error).message);
-    }
-    return parseFail2ban(log, config.hostAccess ? await host(["fail2ban-client", "banned"]) : "");
-  }),
-
-  async sshAttacks() {
-    try {
-      return parseAuthLog(await readFile(config.authLog, "utf-8"));
-    } catch (e) {
-      console.error("[security] Failed to read SSH log:", (e as Error).message);
-      return parseAuthLog("");
-    }
-  },
-
-  async bans(jail: string) {
-    return parseBans(await host(["fail2ban-client", "get", jail, "banip", "--with-time"]));
-  },
-
-  async ban(ip: string) {
-    const ok = (await host(["fail2ban-client", "set", config.banJail, "banip", ip])).trim() === "1";
-    await this.fail2ban(true);
-    return refused(ok);
-  },
-
-  async unban(jail: string, ip: string) {
-    const ok = (await host(["fail2ban-client", "set", jail, "unbanip", ip])).trim() === "1";
-    await this.fail2ban(true);
-    return refused(ok);
-  },
+  fail2ban: memo(config.fail2banCacheTTL, async () => parseFail2ban(await read(config.f2bLog, "fail2ban log"), config.hostAccess ? await host(["fail2ban-client", "banned"]) : "")),
+  sshAttacks: async () => parseAuthLog(await read(config.authLog, "SSH log")),
+  bans: async (jail: string) => parseBans(await host(["fail2ban-client", "get", jail, "banip", "--with-time"])),
+  ban: (ip: string) => set(config.banJail, "banip", ip),
+  unban: (jail: string, ip: string) => set(jail, "unbanip", ip),
 };

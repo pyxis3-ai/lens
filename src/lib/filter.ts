@@ -1,6 +1,6 @@
 export type Row = { namespace: string; name: string; labels?: Record<string, string> };
 
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const exactly = (name: string) => `^${literal(name)}$`;
 
 function pattern(text: string) {

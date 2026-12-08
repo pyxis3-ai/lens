@@ -40,6 +40,7 @@ onMounted(() => {
   timer = setInterval(() => diskReport.value?.scanning && loadDisk(), 3000);
 });
 onUnmounted(() => clearInterval(timer));
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -74,14 +75,7 @@ onUnmounted(() => clearInterval(timer));
       <div class="card overflow-x-auto">
         <div class="text-zinc-500 mb-1">VOLUMES ({{ diskReport.volumes?.length ?? 0 }})</div>
         <table class="data">
-          <thead>
-            <tr>
-              <th>NS</th>
-              <th>CLAIM</th>
-              <th class="text-right">USED</th>
-              <th class="text-right">REQUESTED</th>
-            </tr>
-          </thead>
+          <Heads :of="['NS', 'CLAIM', ['USED', 'text-right'], ['REQUESTED', 'text-right']]" />
           <tbody>
             <tr v-for="v in diskReport.volumes" :key="v.path" class="row-hover" :title="v.path">
               <td class="text-zinc-500">{{ v.namespace }}</td>
@@ -101,13 +95,7 @@ onUnmounted(() => clearInterval(timer));
           </button>
         </div>
         <table class="data">
-          <thead>
-            <tr>
-              <th>IMAGE</th>
-              <th>STATE</th>
-              <th class="text-right">SIZE</th>
-            </tr>
-          </thead>
+          <Heads :of="['IMAGE', 'STATE', ['SIZE', 'text-right']]" />
           <tbody>
             <tr v-for="i in diskReport.images" :key="i.digest" class="row-hover">
               <td class="text-zinc-300 max-w-md truncate" :title="label(i)">{{ label(i) }}</td>
@@ -122,12 +110,7 @@ onUnmounted(() => clearInterval(timer));
           <span class="text-zinc-500">BIGGEST FILES AND FOLDERS OUTSIDE THE VOLUMES</span>
         </div>
         <table class="data">
-          <thead>
-            <tr>
-              <th>PATH</th>
-              <th class="text-right">SIZE</th>
-            </tr>
-          </thead>
+          <Heads :of="['PATH', ['SIZE', 'text-right']]" />
           <tbody>
             <tr v-for="f in diskReport.folders" :key="f.path + f.own" class="row-hover">
               <td class="text-zinc-300">{{ f.path }}<span v-if="f.own" class="text-zinc-600 ml-1.5">what is directly inside, not listed below</span></td>

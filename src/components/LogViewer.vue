@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick, onUnmounted } from "vue";
 import { logLineColor } from "../lib/formatters";
 import { getJson } from "../lib/ws";
+import { literal } from "../lib/filter";
 
 const props = defineProps<{ namespace: string; pod: string; containers: string[] }>();
 const container = ref("");
@@ -20,7 +21,7 @@ const loading = ref(true);
 const error = ref("");
 const searchQuery = ref("");
 const logEl = ref<HTMLElement | null>(null);
-let interval: ReturnType<typeof setInterval> | null = null;
+let interval: ReturnType<typeof setInterval>;
 
 async function fetchLogs() {
   try {
@@ -30,68 +31,30 @@ async function fetchLogs() {
     error.value = (e as Error).message;
   }
   loading.value = false;
-  if (autoScroll.value) {
-    await nextTick();
-    scrollToBottom();
-  }
-}
-
-function scrollToBottom() {
-  if (!logEl.value) return;
-  const scrollParent = logEl.value.closest(".overflow-auto") || logEl.value.parentElement;
+  if (!autoScroll.value) return;
+  await nextTick();
+  const scrollParent = logEl.value?.closest(".overflow-auto") || logEl.value?.parentElement;
   if (scrollParent) scrollParent.scrollTop = scrollParent.scrollHeight;
 }
 
-function startPolling() {
-  fetchLogs();
-  interval = setInterval(fetchLogs, 3000);
-}
-
-function stopPolling() {
-  if (interval) clearInterval(interval);
-}
-
-const filteredLines = computed(() => {
-  if (!searchQuery.value) return lines.value;
-  const q = searchQuery.value.toLowerCase();
-  return lines.value.filter((l) => l.toLowerCase().includes(q));
-});
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-function highlightLine(line: string): string {
-  const safe = escapeHtml(line);
-  if (!searchQuery.value) return safe;
-  try {
-    const escapedQuery = escapeHtml(searchQuery.value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return safe.replace(new RegExp(`(${escapedQuery})`, "gi"), '<mark class="bg-amber-500/30 text-amber-200">$1</mark>');
-  } catch {
-    return safe;
-  }
-}
+const filteredLines = computed(() => lines.value.filter((l) => l.toLowerCase().includes(searchQuery.value.toLowerCase())));
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const highlightLine = (line: string) =>
+  searchQuery.value ? escapeHtml(line).replace(new RegExp(`(${literal(escapeHtml(searchQuery.value))})`, "gi"), '<mark class="bg-amber-500/30 text-amber-200">$1</mark>') : escapeHtml(line);
 
 watch(
   () => `${props.namespace}/${props.pod}`,
-  () => {
-    container.value = "";
-    previous.value = false;
-    searchQuery.value = "";
-  },
+  () => ((container.value = searchQuery.value = ""), (previous.value = false)),
 );
-watch(
-  source,
-  () => {
-    loading.value = true;
-    lines.value = [];
-    stopPolling();
-    startPolling();
-  },
-  { immediate: true },
-);
-
-onUnmounted(stopPolling);
+function follow() {
+  loading.value = true;
+  lines.value = [];
+  clearInterval(interval);
+  fetchLogs();
+  interval = setInterval(fetchLogs, 3000);
+}
+watch(source, follow, { immediate: true });
+onUnmounted(() => clearInterval(interval));
 </script>
 
 <template>

@@ -16,8 +16,8 @@ import { locate } from "./geo";
 import { searchLogs } from "./logs";
 import { editable, resource } from "./resource";
 
-function clampInt(val: string | null, fallback: number, min: number, max: number): number {
-  const n = parseInt(val || String(fallback));
+function clampInt(val: string | null, fallback: number, min: number, max: number) {
+  const n = parseInt(val || "");
   return isNaN(n) ? fallback : Math.max(min, Math.min(max, n));
 }
 
@@ -108,16 +108,10 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
     if (path === "/api/list") return Response.json(await k8s.list(q.get("kind")));
     if (path === "/api/describe") return Response.json(await describe(q.get("kind"), q.get("namespace"), q.get("name")));
     if (path === "/api/logs") {
-      const ns = q.get("namespace") || "",
-        pod = q.get("pod") || "";
-      if (!ns || !pod) return Response.json({ error: "namespace and pod required" }, { status: 400 });
-      const lines = await k8s.podLogs(ns, pod, {
-        container: q.get("container") || "",
-        tail: clampInt(q.get("tail"), 200, 1, 5000),
-        previous: q.get("previous") === "1",
-        timestamps: q.get("timestamps") === "1",
-      });
-      return Response.json({ namespace: ns, pod, lines });
+      const [namespace, pod, container] = ["namespace", "pod", "container"].map((k) => q.get(k) || "");
+      if (!namespace || !pod) return Response.json({ error: "namespace and pod required" }, { status: 400 });
+      const options = { container, tail: clampInt(q.get("tail"), 200, 1, 5000), previous: q.get("previous") === "1", timestamps: q.get("timestamps") === "1" };
+      return Response.json({ namespace, pod, lines: await k8s.podLogs(namespace, pod, options) });
     }
     if (path === "/api/events") return Response.json(await k8s.events(clampInt(q.get("limit"), 50, 1, 200)));
     if (path === "/api/security/nginx") return Response.json(await nginx.attacks(clampInt(q.get("lines"), 100, 1, 500)));
@@ -135,15 +129,11 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
   }
 
   if (req.method === "POST") {
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
-    }
+    const bad = (error = "invalid params") => Response.json({ ok: false, error }, { status: 400 });
+    const body: any = await req.json().catch(() => null);
+    if (!body) return bad("Invalid JSON");
     const { kind, namespace, name, id } = body;
     const hasId = typeof id === "string" && !!id;
-    const bad = (error = "invalid params") => Response.json({ ok: false, error }, { status: 400 });
 
     if (path === "/api/resource/save") return body.object ? Response.json(await resource.save(objectPath(await resolve(kind), namespace, name), body.object)) : bad();
     if (path === "/api/resource/restore") return Number.isInteger(body.version) ? Response.json(await resource.restore(body.version)) : bad();
@@ -183,9 +173,7 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
   if (await file.exists()) return new Response(file, { headers: { "Cache-Control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" } });
   if (path.startsWith("/api/")) return Response.json({ error: "not found" }, { status: 404 });
   const index = Bun.file(`${distRoot}/index.html`);
-  if (await index.exists()) return new Response(index, { headers: { "Cache-Control": "no-cache" } });
-
-  return new Response("Not found", { status: 404 });
+  return (await index.exists()) ? new Response(index, { headers: { "Cache-Control": "no-cache" } }) : new Response("Not found", { status: 404 });
 }
 
 startMonitoring();

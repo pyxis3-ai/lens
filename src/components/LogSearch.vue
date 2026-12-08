@@ -17,6 +17,7 @@ async function search() {
   await load("the log search", async () => (hits.value = await getJson(`/api/logs/search?q=${encodeURIComponent(query.value)}&namespace=${encodeURIComponent(namespaceFilter.value)}`)));
   searching.value = false;
 }
+import Heads from "./Heads";
 </script>
 
 <template>
@@ -30,15 +31,7 @@ async function search() {
     </div>
     <Failed :of="['the log search']" />
     <table v-if="hits?.length" class="data">
-      <thead>
-        <tr>
-          <th>AGE</th>
-          <th>NS</th>
-          <th>POD</th>
-          <th>CONTAINER</th>
-          <th class="w-full">LINE</th>
-        </tr>
-      </thead>
+      <Heads :of="['AGE', 'NS', 'POD', 'CONTAINER', ['LINE', 'w-full']]" />
       <tbody>
         <tr v-for="(h, i) in hits" :key="i" class="row-hover align-top">
           <td class="text-zinc-600 whitespace-nowrap" :title="h.time">{{ timeAgo(h.time) }}</td>

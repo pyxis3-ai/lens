@@ -103,12 +103,7 @@ export async function k8sWrite(method: string, path: string, body?: any): Promis
   }
 }
 
-export function parseCpu(v: string): number {
-  if (!v) return 0;
-  if (v.endsWith("n")) return parseInt(v) / 1e6;
-  if (v.endsWith("m")) return parseFloat(v);
-  return parseFloat(v) * 1000;
-}
+export const parseCpu = (v: string) => (!v ? 0 : v.endsWith("n") ? parseInt(v) / 1e6 : v.endsWith("m") ? parseFloat(v) : parseFloat(v) * 1000);
 
 const UNITS: Record<string, number> = { Ki: 2 ** 10, Mi: 2 ** 20, Gi: 2 ** 30, Ti: 2 ** 40, k: 1e3, M: 1e6, G: 1e9, T: 1e12, m: 1e-3 };
 

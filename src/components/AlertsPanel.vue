@@ -8,24 +8,10 @@ const editId = ref("");
 const editWarn = ref(0);
 const editCrit = ref(0);
 
-const sorted = computed(() =>
-  [...activeAlerts.value].sort((a, b) => {
-    if (a.level === "critical" && b.level !== "critical") return -1;
-    if (b.level === "critical" && a.level !== "critical") return 1;
-    return b.ts - a.ts;
-  }),
-);
-
-function startEdit(id: string, warn: number, crit: number) {
-  editId.value = id;
-  editWarn.value = warn;
-  editCrit.value = crit;
-}
-
-async function saveEdit() {
-  if (!editId.value) return;
-  if (await saveThreshold(editId.value, editWarn.value, editCrit.value)) editId.value = "";
-}
+const critical = (a: { level: string }) => Number(a.level === "critical");
+const sorted = computed(() => [...activeAlerts.value].sort((a, b) => critical(b) - critical(a) || b.ts - a.ts));
+const startEdit = (id: string, warn: number, crit: number) => ([editId.value, editWarn.value, editCrit.value] = [id, warn, crit]);
+const saveEdit = async () => editId.value && (await saveThreshold(editId.value, editWarn.value, editCrit.value)) && (editId.value = "");
 </script>
 
 <template>

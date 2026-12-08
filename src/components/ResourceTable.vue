@@ -28,12 +28,8 @@ const sorted = computed(() => {
 });
 const sortBy = (col: ResourceCol) => (sort.value = sort.value?.col === col ? (sort.value.down ? null : { col, down: true }) : { col, down: false });
 
-function toggle(r: any) {
-  open.value = open.value && key(open.value) === key(r) ? null : r;
-}
-async function removeChosen() {
-  if (await removeAll(props.kind, chosen.value)) marks.clear();
-}
+const toggle = (r: any) => (open.value = open.value && key(open.value) === key(r) ? null : r);
+const removeChosen = async () => (await removeAll(props.kind, chosen.value)) && marks.clear();
 function onKey(e: KeyboardEvent) {
   if (!open.value || editing.value || e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest("input, textarea, select")) return;
   if (e.key === "Escape") {
