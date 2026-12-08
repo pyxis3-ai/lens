@@ -6,7 +6,7 @@ import type { NginxStats, NginxAttack } from "../src/lib/types";
 
 const fetchLog = memo(config.nginxCacheTTL, async () => {
   const pods = await k8s.podsByLabel(config.nginxNamespace, config.nginxLabel);
-  if (!pods.length) return { records: [] as any[], wafBlocks: 0, blocks: parseBlocks([]) };
+  if (!pods.length) return { records: [] as any[], blocks: parseBlocks([]) };
   const raw = (await Promise.all(pods.map((pod) => k8s.podLogs(config.nginxNamespace, pod, { tail: config.nginxLogLines })))).flat();
   const records: any[] = [];
   for (const line of raw) {
@@ -16,8 +16,7 @@ const fetchLog = memo(config.nginxCacheTTL, async () => {
       if (typeof j.status === "number") records.push(j);
     } catch {}
   }
-  const wafBlocks = raw.filter((l) => l.includes("ModSecurity") && l.includes("Access denied")).length;
-  return { records, wafBlocks, blocks: parseBlocks(raw) };
+  return { records, blocks: parseBlocks(raw) };
 });
 
 const STOPPED = [429, 444];
@@ -35,7 +34,7 @@ function parseBlocks(lines: string[]) {
   return blocks;
 }
 
-function aggregate(records: any[], wafBlocks: number): NginxStats {
+function aggregate(records: any[]): NginxStats {
   const byStatus: Record<string, number> = {};
   const byHost: Record<string, number> = {};
   const ipMap: Record<string, number> = {};
@@ -80,15 +79,13 @@ function aggregate(records: any[], wafBlocks: number): NginxStats {
     topUAs: topN(uaMap, 10).map(([ua, count]) => ({ ua, count })),
     avgResponseTime: rtCount ? Math.round((totalRT / rtCount) * 1000) : 0,
     avgUpstreamTime: upstreamCount ? Math.round((totalUpstreamRT / upstreamCount) * 1000) : 0,
-    wafBlocks,
     tlsVersions,
   };
 }
 
 export const nginx = {
   async analyze(): Promise<NginxStats> {
-    const { records, wafBlocks } = await fetchLog();
-    return aggregate(records, wafBlocks);
+    return aggregate((await fetchLog()).records);
   },
 
   async attacks(limit = 100): Promise<{ attacks: NginxAttack[]; attackCount: number }> {

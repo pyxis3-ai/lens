@@ -1,8 +1,8 @@
-import { computed, reactive, ref, toRef, type Ref } from "vue";
+import { computed, reactive, ref, toRef, watch, type Ref } from "vue";
 import { act, approve, load, notify } from "./ui";
 import { exactly, matcher, type Row } from "./filter";
 import { KIND_TABS, tabOf } from "./kinds";
-import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, DiskReport, Geo, Machine } from "./types";
+import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Node, AlertThresholds, LLMEndpoint, DiskReport, Geo, Machine } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
 export const pods = ref<Pod[]>([]);
@@ -17,7 +17,6 @@ export const attackStats = ref<{ last1h: number; last24h: number; topIPs: { ip: 
 export const events = ref<K8sEvent[]>([]);
 export const lists = reactive<Record<string, any[]>>({});
 export const nodes = computed<Node[]>(() => lists.node ?? []);
-export const certificates = computed<Certificate[]>(() => lists.certificate ?? []);
 export const clusters = ref<string[]>([]);
 export const cluster = ref(localStorage.getItem("lens-cluster") || "");
 export const clusterName = computed(() => cluster.value || clusters.value[0] || "");
@@ -106,7 +105,7 @@ export const loadThresholds = () => loadInto(alertThresholds, "/api/alerts/thres
 export const loadDisk = () => loadInto(diskReport, "/api/disk", "disk");
 export const loadMachine = () => loadInto(machine, "/api/machine", "machine");
 
-export const loadAttacks = () =>
+const loadAttacks = () =>
   load("attacks", async () => {
     const [aRes, sRes] = await Promise.all([getJson("/api/security/nginx?lines=100"), getJson("/api/security/stats")]);
     attacks.value = aRes.attacks || [];
@@ -117,9 +116,14 @@ const whatOf = (kind: string) => KIND_TABS.find((t) => t.kind === kind)?.what ??
 export const loadKind = (kind: string) => loadInto(toRef(lists, kind), `/api/list?kind=${encodeURIComponent(kind)}`, whatOf(kind));
 export const LIST_NAMES = KIND_TABS.map((t) => t.what);
 
-export const loadEvents = () => Promise.all([loadInto(events, "/api/events?limit=200", "events"), loadKind("certificate")]);
+const loadEvents = () => loadInto(events, "/api/events?limit=200", "events");
 
-export function loadResources() {
+const loadPanel = () => (panelTab.value === "security" ? loadAttacks() : panelTab.value === "events" && loadEvents());
+export const reload = () => (loadResources(), loadPanel());
+export const refresh = () => (reload(), loadLLM(), panelTab.value === "security" && loadSSH());
+watch(panelTab, loadPanel);
+
+function loadResources() {
   const open = KIND_TABS.find((t) => t.tab === activeTab.value)?.kind ?? (activeTab.value.includes(".") ? activeTab.value : null);
   return Promise.all([...new Set([...KIND_TABS.filter((t) => t.eager).map((t) => t.kind), ...(open ? [open] : [])])].map(loadKind));
 }
@@ -154,8 +158,8 @@ const post =
   (url: string, kind: string, extra: object = {}) =>
   (row: Row) =>
     postJson(url, { kind, namespace: row.namespace, name: row.name, ...extra });
-const reload = async (kind: string, done: boolean) => (done && kind !== "pod" && (await loadKind(kind)), done);
-export const removeAll = async (kind: string, rows: Row[]) => reload(kind, await each("Delete", "Deleting", rows, post("/api/resource/delete", kind)));
+const relist = async (kind: string, done: boolean) => (done && kind !== "pod" && (await loadKind(kind)), done);
+export const removeAll = async (kind: string, rows: Row[]) => relist(kind, await each("Delete", "Deleting", rows, post("/api/resource/delete", kind)));
 export const killAll = (rows: Row[]) => each("Kill now, without waiting for a clean stop,", "Killing", rows, post("/api/resource/delete", "pod", { now: true }));
 export const restartOwners = (question: string, owners: (Row & { kind: string })[]) =>
   each(question, "Restarting", owners, (owner) => postJson("/api/workload/restart", { kind: owner.kind, namespace: owner.namespace, name: owner.name }));
@@ -164,7 +168,7 @@ export const restartAll = (kind: string, rows: Row[]) =>
     "Restart",
     rows.map((row) => ({ ...row, kind })),
   );
-export const actOn = async (question: string, doing: string, url: string, kind: string, row: Row, extra: object = {}) => reload(kind, await each(question, doing, [row], post(url, kind, extra)));
+export const actOn = async (question: string, doing: string, url: string, kind: string, row: Row, extra: object = {}) => relist(kind, await each(question, doing, [row], post(url, kind, extra)));
 
 export async function loadLLM(force = false) {
   llmLoading.value = true;
@@ -172,7 +176,6 @@ export async function loadLLM(force = false) {
   llmLoading.value = false;
 }
 
-export const ackAlert = (id: string) => act("Acknowledging the alert", () => postJson("/api/alerts/ack", { id }), true);
 export const dismissAlert = (id: string) => act("Dismissing the alert", () => postJson("/api/alerts/dismiss", { id }), true);
 export const saveThreshold = (id: string, warn: number, crit: number) =>
   act(

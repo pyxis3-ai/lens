@@ -13,7 +13,7 @@ import StealPanel from "./StealPanel.vue";
 import SystemPanel from "./SystemPanel.vue";
 
 const ICONS = { alerts: Bell, health: HeartPulse, security: Shield, events: ScrollText, logs: FileSearch, terminal: Terminal };
-const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events and certificates", logs: "Search the logs of every pod", terminal: "Terminal on the server" };
+const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events", logs: "Search the logs of every pod", terminal: "Terminal on the server" };
 const tabs = computed(() => [...(["alerts", "health", "security", "events", "logs"] as const), ...(hostAccess.value ? (["terminal"] as const) : [])]);
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const height = ref(320);

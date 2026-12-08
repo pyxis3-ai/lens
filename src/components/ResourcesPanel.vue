@@ -5,7 +5,7 @@ import {
   pods,
   lists,
   loadKind,
-  loadResources,
+  refresh,
   shown,
   namespaceFilter,
   searchFilter,
@@ -110,7 +110,7 @@ defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
           title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs, shell and describe · e shell · d describe · space select · c copy name · n copy namespace · x containers · r refresh · ` bottom panel"
           ><Keyboard :size="14"
         /></span>
-        <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
+        <button @click="refresh" class="icon-btn" title="Refresh (r)"><RefreshCw :size="13" /></button>
       </div>
     </div>
 

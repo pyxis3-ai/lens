@@ -67,11 +67,11 @@ export function updateThreshold(id: string, warnValue: unknown, critValue: unkno
 }
 
 const activeAlerts = new Map<string, Alert>();
-const acknowledgedIds = new Set<string>();
+const dismissedIds = new Set<string>();
 
 function fire(id: string, level: "warning" | "critical", message: string) {
-  if (activeAlerts.has(id) || acknowledgedIds.has(id)) return;
-  activeAlerts.set(id, { id, level, message, ts: Date.now(), resolved: false, acknowledged: false });
+  if (activeAlerts.has(id) || dismissedIds.has(id)) return;
+  activeAlerts.set(id, { id, level, message, ts: Date.now() });
   console.log(`[ALERT ${level.toUpperCase()}] ${message}`);
   setTimeout(() => {
     if (activeAlerts.get(id)?.message === message && store.markNotified(id, message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${message}`);
@@ -80,17 +80,14 @@ function fire(id: string, level: "warning" | "critical", message: string) {
 
 function resolve(id: string) {
   activeAlerts.delete(id);
-  acknowledgedIds.delete(id);
+  dismissedIds.delete(id);
   const message = store.clearNotified(id);
   if (message) notify(`✅ RESOLVED: ${message}`);
 }
 
-export function settleAlert(id: string, dismiss: boolean): { ok: boolean; error?: string } {
-  const alert = activeAlerts.get(id);
-  if (!alert) return { ok: false, error: "that alert is gone" };
-  if (dismiss) activeAlerts.delete(id);
-  alert.acknowledged = true;
-  acknowledgedIds.add(id);
+export function dismissAlert(id: string): { ok: boolean; error?: string } {
+  if (!activeAlerts.delete(id)) return { ok: false, error: "that alert is gone" };
+  dismissedIds.add(id);
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
 }
@@ -147,8 +144,6 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   when("pods-oom", !!oomPods.length, "critical", `OOMKilled: ${first(oomPods)}`);
   const crashLoop = pods.filter((p) => p.reason === "CrashLoopBackOff");
   when("pods-crash", !!crashLoop.length, "warning", `Crash looping: ${first(crashLoop, (p) => `${p.name}(${p.restarts})`)}`);
-  const noLimits = pods.filter((p) => p.containers?.some((c: any) => !c.limits?.memory && !c.limits?.cpu));
-  when("pods-nolimits", noLimits.length > config.noLimitsThreshold, "warning", `${noLimits.length} pods without resource limits`);
 }
 
 const stealMessage = (s: Steal) => `The hypervisor took ${s.percent}% of CPU time over the last ${config.stealWindow / 60_000} min; longest pause ${s.longestMs} ms`;

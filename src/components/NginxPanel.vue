@@ -19,7 +19,6 @@ const sortedHosts = computed(() => Object.entries(props.data?.byHost ?? {}).sort
         <span class="text-zinc-400">avg {{ data.avgResponseTime }}ms</span>
         <span v-if="data.avgUpstreamTime" class="text-zinc-500">upstream {{ data.avgUpstreamTime }}ms</span>
         <span v-if="data.totalBytes" class="text-zinc-500">{{ formatBytes(data.totalBytes) }}</span>
-        <span v-if="data.wafBlocks" class="text-red-400">WAF:{{ data.wafBlocks }}</span>
       </div>
       <div class="strip gap-3 text-xs">
         <span v-for="(count, status) in data.byStatus" :key="status" :class="httpStatusCategoryColor(String(status))"> {{ status }}:{{ count }} </span>

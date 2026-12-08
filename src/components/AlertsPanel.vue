@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Check, X, Pencil, OctagonAlert, TriangleAlert } from "@lucide/vue";
 import { ref, computed } from "vue";
-import { activeAlerts, ackAlert, dismissAlert, alertThresholds, saveThreshold } from "../lib/ws";
+import { activeAlerts, dismissAlert, alertThresholds, saveThreshold } from "../lib/ws";
 import Failed from "./Failed.vue";
 
 const editId = ref("");
@@ -20,9 +20,8 @@ const saveEdit = async () => editId.value && (await saveThreshold(editId.value, 
       <div v-if="!sorted.length" class="text-zinc-600">No alerts.</div>
       <div v-for="a in sorted" :key="a.id" class="flex items-center gap-2" :class="a.level === 'critical' ? 'text-red-400' : 'text-amber-400'">
         <component :is="a.level === 'critical' ? OctagonAlert : TriangleAlert" :size="13" class="shrink-0" />
-        <span class="flex-1" :class="a.acknowledged ? 'opacity-50' : ''">{{ a.message }}</span>
-        <button v-if="!a.acknowledged" @click="ackAlert(a.id)" class="icon-btn" title="Acknowledge"><Check :size="13" /></button>
-        <button @click="dismissAlert(a.id)" class="icon-btn" title="Dismiss"><X :size="13" /></button>
+        <span class="flex-1">{{ a.message }}</span>
+        <button @click="dismissAlert(a.id)" class="icon-btn" title="Dismiss until it clears"><X :size="13" /></button>
       </div>
     </div>
 

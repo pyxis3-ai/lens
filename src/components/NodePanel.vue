@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { machine, nodes, pods, system } from "../lib/ws";
 import HistoryPanel from "./HistoryPanel.vue";
 import Failed from "./Failed.vue";
-import { barColor, cpuMillis, formatBytes, formatRate, formatUptime, timeAgo } from "../lib/formatters";
+import { barColor, formatBytes, formatRate, formatUptime, timeAgo } from "../lib/formatters";
 
 const percent = (n: number) => `${n}%`;
 const HISTORY = [
@@ -55,24 +55,6 @@ const facts = computed(() => {
     },
   ];
 });
-
-const top = (amount: (p: (typeof pods.value)[number]) => number, show: (n: number) => string) =>
-  [...pods.value]
-    .map((p) => ({ name: `${p.namespace}/${p.name}`, n: amount(p) }))
-    .filter((p) => p.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 8)
-    .map((p) => [p.name, show(p.n)]);
-const consumers = computed(() => [
-  {
-    title: "TOP PODS BY CPU",
-    rows: top(
-      (p) => cpuMillis(p.cpu),
-      (n) => `${Math.round(n)}m`,
-    ),
-  },
-  { title: "TOP PODS BY MEMORY", rows: top((p) => p.memory ?? 0, formatBytes) },
-]);
 </script>
 
 <template>
@@ -108,12 +90,11 @@ const consumers = computed(() => [
           <span>load average, 1 / 5 / 15 min</span><span>{{ system.cpu.load1 }} / {{ system.cpu.load5 }} / {{ system.cpu.load15 }}</span>
         </div>
       </div>
-      <div v-for="group in [...facts, ...consumers]" :key="group.title" class="card">
+      <div v-for="group in facts" :key="group.title" class="card">
         <div class="text-zinc-500 mb-1">{{ group.title }}</div>
         <div v-for="[name, value] in group.rows" :key="name" class="kv">
           <span class="truncate">{{ name }}</span><span>{{ value }}</span>
         </div>
-        <div v-if="!group.rows.length" class="text-zinc-600">no usage figures</div>
       </div>
     </div>
     <HistoryPanel class="card" url="/api/history" title="HISTORY" hint="one-minute averages" :series="HISTORY" />

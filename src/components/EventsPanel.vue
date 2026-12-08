@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { RefreshCw, TriangleAlert } from "@lucide/vue";
+import { TriangleAlert } from "@lucide/vue";
 import { ref } from "vue";
-import { events, certificates, loadEvents } from "../lib/ws";
-import { timeAgo, daysUntil } from "../lib/formatters";
+import { events } from "../lib/ws";
+import { timeAgo } from "../lib/formatters";
 import Failed from "./Failed.vue";
 
-const EVENT_VIEWS = ["events", "certs"] as const;
-const active = ref<(typeof EVENT_VIEWS)[number]>("events");
 const expandedEvent = ref(-1);
 import Heads from "./Heads";
 </script>
@@ -14,14 +12,11 @@ import Heads from "./Heads";
 <template>
   <div>
     <div class="strip gap-1 mb-2">
-      <button v-for="t in EVENT_VIEWS" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
-        {{ t }} <span class="tab-count">{{ t === "events" ? events.length : certificates.length }}</span>
-      </button>
-      <button @click="loadEvents" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
+      <span class="text-zinc-500">EVENTS</span><span class="tab-count">{{ events.length }}</span>
     </div>
 
-    <Failed :of="['events', 'certificates']" />
-    <div v-if="active === 'events'">
+    <Failed :of="['events']" />
+    <div>
       <div v-if="!events.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
       <div v-else class="overflow-x-auto">
         <table class="data">
@@ -44,25 +39,6 @@ import Heads from "./Heads";
                 <td colspan="6" class="px-4 py-2 text-xs text-zinc-400 whitespace-pre-wrap">{{ e.message }}</td>
               </tr>
             </template>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div v-else-if="active === 'certs'">
-      <div v-if="!certificates.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
-      <div v-else class="overflow-x-auto">
-        <table class="data">
-          <Heads :of="[['', 'w-4'], 'NS', 'NAME', ['EXPIRES', 'text-right'], ['DOMAINS', 'text-right'], 'DNS NAMES']" />
-          <tbody>
-            <tr v-for="cert in certificates" :key="cert.name" class="row-hover">
-              <td :class="cert.ready ? 'text-emerald-400' : 'text-red-400'">{{ cert.ready ? "●" : "✕" }}</td>
-              <td class="text-zinc-500">{{ cert.namespace }}</td>
-              <td class="text-zinc-300">{{ cert.name }}</td>
-              <td class="text-right" :class="daysUntil(cert.notAfter) < 14 ? 'text-amber-400' : 'text-zinc-600'">{{ daysUntil(cert.notAfter) }}d</td>
-              <td class="text-right text-zinc-400">{{ cert.dnsNames?.length }}</td>
-              <td class="text-zinc-600 max-w-96 truncate">{{ cert.dnsNames?.join(", ") }}</td>
-            </tr>
           </tbody>
         </table>
       </div>

@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
-import { connect, loadAttacks, loadClusters, loadEvents, loadResources, loadThresholds, loadLLM, loadDisk, loadMachine, panelTab } from "./lib/ws";
+import { onMounted, onUnmounted, ref } from "vue";
+import { connect, loadClusters, loadThresholds, loadDisk, loadMachine, refresh, reload } from "./lib/ws";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import BottomPanel from "./components/BottomPanel.vue";
 import Overlays from "./components/Overlays.vue";
 
 const resourcesRef = ref<any>(null);
-
-const loadPanel = () => (panelTab.value === "security" ? loadAttacks() : panelTab.value === "events" && loadEvents());
-const reload = () => (loadResources(), loadPanel());
-const refresh = () => (reload(), loadLLM());
 
 function onKeydown(e: KeyboardEvent) {
   const typing = (e.target as HTMLElement).closest("input, textarea, select, .xterm");
@@ -21,8 +17,6 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === "[" || e.key === "]") resourcesRef.value?.cycleTab(e.key === "]" ? 1 : -1);
   else if (e.key === "r") refresh();
 }
-
-watch(panelTab, loadPanel);
 
 let refreshInterval: ReturnType<typeof setInterval>;
 onMounted(() => {
