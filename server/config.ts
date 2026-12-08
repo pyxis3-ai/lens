@@ -37,6 +37,7 @@ export const config = {
   hostAccess: process.env.HOST_ACCESS === "true",
   hostCtr: (process.env.HOST_CTR || "ctr -n k8s.io").split(" "),
   diskScanInterval: 6 * 3600_000,
+  bigFileMB: 100,
   machineCacheTTL: 600_000,
   geoipClaim: process.env.GEOIP_CLAIM || "",
   geoipReloadInterval: 6 * 3600_000,

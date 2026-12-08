@@ -116,7 +116,7 @@ async function measure(): Promise<Pick<DiskReport, "volumes" | "folders" | "back
   const volumes = await volumePaths();
   const levels = Math.max(4, depth(config.backupDir), ...volumes.map((v) => depth(v.path)));
   const { sizes, folders } = parseDu(
-    await host(["nice", "-n", "19", "ionice", "-c", "3", "du", "-axB1", "-d", String(levels), "/"]),
+    await host(["nice", "-n", "19", "ionice", "-c", "3", "sh", "-c", `du -xB1 -d ${levels} /; find / -xdev -maxdepth ${levels} -type f -size +${config.bigFileMB}M -printf '%s\\t%p\\n'`]),
     volumes.map((v) => v.path),
   );
   for (const v of volumes) v.bytes = sizes.get(v.path) ?? null;
