@@ -193,7 +193,9 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
           class="field placeholder-zinc-600 flex-1 min-w-0 sm:flex-none sm:w-56"
           @keydown.escape="searchEl?.blur()"
         />
-        <span class="text-zinc-600" title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs and shell · x containers · r refresh · ` bottom panel"
+        <span
+          class="text-zinc-600"
+          title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs, shell and describe · e shell · d describe · x containers · r refresh · ` bottom panel"
           ><Keyboard :size="14"
         /></span>
         <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>

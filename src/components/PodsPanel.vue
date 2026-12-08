@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser } from "@lucide/vue";
+import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser, FileText } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
 import { postJson } from "../lib/ws";
 import { act, approve, notify } from "../lib/ui";
 import LogViewer from "./LogViewer.vue";
+import Describe from "./Describe.vue";
 
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const props = defineProps<{ pods: Pod[] }>();
 const focused = ref(-1);
 const expandedPod = ref<string | null>(null);
 const selectedPod = ref<string | null>(null);
-const drillMode = ref<"logs" | "exec">("logs");
+const drillMode = ref<"logs" | "exec" | "describe">("logs");
+const editing = ref(false);
+const drillHead = ref<HTMLElement | null>(null);
 const execContainer = ref("");
 const sortField = ref<"namespace" | "cpu" | "memory" | "restarts" | "name">("namespace");
 const sortDesc = ref(false);
@@ -129,7 +132,7 @@ watch(focused, async (idx) => {
 });
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape" && selectedPod.value) {
+  if (e.key === "Escape" && selectedPod.value && !editing.value) {
     selectedPod.value = null;
     e.stopPropagation();
     return;
@@ -153,6 +156,7 @@ function onKeydown(e: KeyboardEvent) {
     return;
   }
   if (e.key === "e" && selectedPod.value) drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
+  if (e.key === "d" && selectedPod.value) drillMode.value = "describe";
 }
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
@@ -245,14 +249,19 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                     <button @click.stop="drillMode = 'exec'" :class="{ 'tab-on': drillMode === 'exec' }" class="tab" title="Shell">
                       <Terminal :size="13" />
                     </button>
+                    <button @click.stop="drillMode = 'describe'" :class="{ 'tab-on': drillMode === 'describe' }" class="tab" title="Describe and edit">
+                      <FileText :size="13" />
+                    </button>
                   </div>
                   <select v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1" v-model="execContainer" @click.stop class="field">
                     <option v-for="c in containerNames(selectedPod)" :key="c" :value="c">{{ c }}</option>
                   </select>
-                  <span class="text-zinc-600 ml-auto text-xs">e:toggle esc</span>
+                  <div :ref="(el) => (drillHead = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
+                  <span class="text-zinc-600 text-xs">e:shell d:describe esc</span>
                   <button @click.stop="selectedPod = null" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button>
                 </div>
-                <div class="overflow-auto max-h-96">
+                <Describe v-if="drillMode === 'describe'" v-model:editing="editing" kind="pod" :namespace="selectedNs(selectedPod)" :name="selectedName(selectedPod)" :head="drillHead" />
+                <div v-else class="overflow-auto max-h-96">
                   <LogViewer v-if="drillMode === 'logs'" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" />
                   <ExecTerminal
                     v-else-if="drillMode === 'exec' && execContainer"
