@@ -14,7 +14,7 @@ const expandedEvent = ref(-1);
 
 <template>
   <div>
-    <div class="flex items-center gap-1 mb-2">
+    <div class="strip gap-1 mb-2">
       <button v-for="t in EVENT_VIEWS" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
         {{ t }}
         <span class="tab-count">{{ t === "events" ? events.length : certificates.length }}</span>

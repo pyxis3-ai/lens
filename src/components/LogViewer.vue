@@ -79,7 +79,7 @@ onUnmounted(stopPolling);
 
 <template>
   <div>
-    <div class="flex items-center gap-2 px-3 py-1 text-xs text-zinc-500 border-b border-zinc-800/50">
+    <div class="strip gap-2 px-3 py-1 text-xs text-zinc-500 border-b border-zinc-800/50">
       <span>logs</span>
       <span class="text-zinc-600">{{ searchQuery ? `${filteredLines.length}/` : "" }}{{ lines.length }}</span>
       <input v-model="searchQuery" placeholder="grep..." class="bg-transparent border-b border-zinc-700 text-xs px-1 py-0 text-zinc-300 outline-none w-24 sm:w-32" />

@@ -78,7 +78,7 @@ const consumers = computed(() => [
 <template>
   <div class="space-y-2">
     <Failed :of="['nodes', 'machine']" />
-    <div v-for="n in nodes" :key="n.name" class="card flex items-center gap-3 flex-wrap">
+    <div v-for="n in nodes" :key="n.name" class="card strip gap-3">
       <span :class="n.status === 'Ready' ? 'text-emerald-400' : 'text-red-400'">{{ n.status === "Ready" ? "●" : "✕" }}</span>
       <span class="text-zinc-300">{{ n.name }}</span>
       <span class="text-zinc-500"

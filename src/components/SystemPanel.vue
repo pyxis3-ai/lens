@@ -11,7 +11,7 @@ const open = (tab: Tab) => (panelTab.value = panelTab.value === tab ? null : tab
 </script>
 
 <template>
-  <div v-if="system" class="flex items-center gap-3 flex-wrap">
+  <div v-if="system" class="flex items-center gap-3">
     <button class="metric gap-3" :class="{ 'tab-on': panelTab === 'node' }" title="The node: cores, memory, network, load and the pods using most" @click.stop="open('node')">
       <span v-if="nodeFaults" class="text-red-400" title="Node conditions that need attention">{{ nodeFaults }}</span>
       <span class="flex items-center gap-1" title="CPU">
@@ -32,7 +32,7 @@ const open = (tab: Tab) => (panelTab.value = panelTab.value === tab ? null : tab
         <ArrowLeftRight :size="13" class="text-zinc-500" />
         <span :class="metricColor(system.swap.percent, 20, 50)">{{ system.swap.percent }}%</span>
       </span>
-      <span class="hidden md:flex items-center gap-2 text-zinc-500">
+      <span class="flex items-center gap-2 text-zinc-500">
         <span title="Network in"><ArrowDown :size="12" class="text-emerald-400" />{{ formatRate(system.network.rxRate) }}</span>
         <span title="Network out"><ArrowUp :size="12" class="text-blue-400" />{{ formatRate(system.network.txRate) }}</span>
         <span title="Open TCP connections"><Network :size="12" /> {{ system.network.connections }}</span>

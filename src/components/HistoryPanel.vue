@@ -50,9 +50,9 @@ const readout = computed(() => {
 
 <template>
   <div>
-    <div class="flex items-center gap-2 mb-1.5">
+    <div class="strip gap-2 mb-1.5">
       <span class="text-zinc-500">{{ title }}</span>
-      <span v-if="hint" class="text-zinc-600 hidden sm:inline">{{ hint }}</span>
+      <span v-if="hint" class="text-zinc-600">{{ hint }}</span>
       <div class="flex gap-0.5 ml-auto">
         <button v-for="(_, r) in RANGES" :key="r" class="tab" :class="{ 'tab-on': range === r }" @click="range = r">{{ r }}</button>
       </div>

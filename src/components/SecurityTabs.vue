@@ -14,7 +14,7 @@ const view = ref<(typeof VIEWS)[number]>("fail2ban");
 
 <template>
   <div>
-    <div class="flex items-center gap-1 mb-2">
+    <div class="strip gap-1 mb-2">
       <button v-for="t in VIEWS" :key="t" @click="view = t" :class="{ 'tab-on': view === t }" class="tab">
         {{ t }}
       </button>

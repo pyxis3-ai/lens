@@ -21,9 +21,9 @@ async function search() {
 
 <template>
   <div>
-    <div class="flex items-center gap-3 mb-2">
+    <div class="strip gap-3 mb-2">
       <span class="text-zinc-500">LOGS</span>
-      <input v-model="query" type="search" placeholder="Text to find in every pod's logs, then Enter" class="field placeholder-zinc-600 w-full max-w-xl" @keydown.enter="search" />
+      <input v-model="query" type="search" placeholder="Text to find in every pod's logs, then Enter" class="field placeholder-zinc-600 w-64 sm:w-96" @keydown.enter="search" />
       <span class="text-zinc-600">{{ namespaceFilter ? `in ${namespaceFilter}` : "all namespaces" }}, earlier runs of each container included</span>
       <span v-if="searching" class="text-zinc-600 animate-pulse">searching...</span>
       <span v-else-if="hits" class="text-zinc-400 ml-auto">{{ hits.length }} lines</span>

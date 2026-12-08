@@ -43,7 +43,7 @@ async function saveEdit() {
     <div class="space-y-1">
       <div class="text-zinc-500">THRESHOLDS</div>
       <Failed :of="['alert thresholds']" />
-      <div v-for="(t, id) in alertThresholds" :key="id" class="flex items-center gap-2">
+      <div v-for="(t, id) in alertThresholds" :key="id" class="strip gap-2">
         <span class="text-zinc-400 w-16">{{ id }}</span>
         <template v-if="editId === id">
           <label class="text-zinc-600">warn:</label>

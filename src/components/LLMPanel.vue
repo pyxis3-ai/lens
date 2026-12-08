@@ -31,7 +31,7 @@ function latencyColor(ms: number): string {
 
 <template>
   <div>
-    <div class="flex items-center gap-3 mb-2 text-xs">
+    <div class="strip gap-3 mb-2 text-xs">
       <span class="text-zinc-500">
         <span class="text-zinc-300">{{ filtered.length }}</span> endpoint{{ filtered.length === 1 ? "" : "s" }} , <span class="text-zinc-300">{{ totalModels }}</span> model{{
           totalModels === 1 ? "" : "s"

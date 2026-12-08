@@ -16,7 +16,7 @@ const sortedHosts = computed(() => {
 <template>
   <div v-if="data" class="space-y-2">
     <div class="card">
-      <div class="flex items-center gap-4 text-xs mb-1.5">
+      <div class="strip gap-4 text-xs mb-1.5">
         <span class="text-zinc-500">TRAFFIC</span>
         <span class="text-zinc-400">{{ data.requestsTotal }} reqs</span>
         <span class="text-zinc-400">avg {{ data.avgResponseTime }}ms</span>
@@ -24,7 +24,7 @@ const sortedHosts = computed(() => {
         <span v-if="data.totalBytes" class="text-zinc-500">{{ formatBytes(data.totalBytes) }}</span>
         <span v-if="data.wafBlocks" class="text-red-400">WAF:{{ data.wafBlocks }}</span>
       </div>
-      <div class="flex gap-3 text-xs flex-wrap">
+      <div class="strip gap-3 text-xs">
         <span v-for="(count, status) in data.byStatus" :key="status" :class="httpStatusCategoryColor(String(status))"> {{ status }}:{{ count }} </span>
       </div>
     </div>

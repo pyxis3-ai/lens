@@ -24,7 +24,7 @@ async function unban(jail: string, ip: string) {
 
 <template>
   <div v-if="data">
-    <div class="flex items-center gap-4 mb-2">
+    <div class="strip gap-4 mb-2">
       <span class="text-zinc-500">FAIL2BAN</span>
       <span class="text-zinc-400"
         >banned now:<span :class="data.totalBanned ? 'text-red-400' : 'text-zinc-600'">{{ data.totalBanned }}</span></span

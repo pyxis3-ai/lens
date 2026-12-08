@@ -45,7 +45,7 @@ onUnmounted(() => clearInterval(timer));
 <template>
   <Failed :of="['disk']" />
   <div v-if="diskReport" class="space-y-2">
-    <div class="card flex items-center gap-4 flex-wrap">
+    <div class="card strip gap-4">
       <span class="text-zinc-500">DISK</span>
       <template v-if="system">
         <div class="h-3 bg-zinc-800 rounded-sm w-40 overflow-hidden"><div :class="barColor(system.disk.percent, 70, 90)" class="h-full" :style="{ width: system.disk.percent + '%' }" /></div>
@@ -93,7 +93,7 @@ onUnmounted(() => clearInterval(timer));
         </table>
       </div>
       <div class="card overflow-x-auto">
-        <div class="flex items-center gap-3 mb-1">
+        <div class="strip gap-3 mb-1">
           <span class="text-zinc-500">IMAGES ({{ diskReport.images?.length ?? 0 }})</span>
           <span class="text-zinc-600">download size; unpacked they take more</span>
           <button v-if="unused.length" class="ml-auto text-zinc-400 hover:text-red-400" @click="removeUnused">
@@ -118,7 +118,7 @@ onUnmounted(() => clearInterval(timer));
         </table>
       </div>
       <div class="card overflow-x-auto">
-        <div class="flex items-center gap-3 mb-1">
+        <div class="strip gap-3 mb-1">
           <span class="text-zinc-500">BIGGEST FILES AND FOLDERS OUTSIDE THE VOLUMES</span>
         </div>
         <table class="data">

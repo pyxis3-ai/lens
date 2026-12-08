@@ -12,13 +12,13 @@ onMounted(loadSSH);
   <div v-if="!sshAttacks" class="text-zinc-600 text-xs animate-pulse">loading...</div>
   <div v-else class="space-y-2">
     <div class="card">
-      <div class="flex items-center gap-4 text-xs mb-1.5">
+      <div class="strip gap-4 text-xs mb-1.5">
         <span class="text-zinc-500">SSH</span>
         <span class="text-red-400">invalid-user:{{ sshAttacks.invalidUsers }}</span>
         <span v-if="sshAttacks.failedPasswords" class="text-red-500">failed-pw:{{ sshAttacks.failedPasswords }}</span>
         <span class="text-zinc-600">probes:{{ sshAttacks.probes }}</span>
       </div>
-      <div class="flex gap-2 text-xs flex-wrap items-center">
+      <div class="strip gap-2 text-xs">
         <span class="text-zinc-600">IPs ({{ sshAttacks.topIPs.length }}):</span>
         <ExpandableList :items="sshAttacks.topIPs" :limit="5">
           <template #default="{ item: [ip, count] }">
@@ -28,7 +28,7 @@ onMounted(loadSSH);
           </template>
         </ExpandableList>
       </div>
-      <div class="flex gap-2 text-xs flex-wrap mt-1 items-center">
+      <div class="strip gap-2 text-xs mt-1">
         <span class="text-zinc-600">users ({{ sshAttacks.topUsers.length }}):</span>
         <ExpandableList :items="sshAttacks.topUsers" :limit="8">
           <template #default="{ item: [user, count] }">

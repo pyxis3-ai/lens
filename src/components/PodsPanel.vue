@@ -207,7 +207,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <tr v-if="expandedPod === podKey(pod)" class="bg-zinc-900/30">
               <td :colspan="colCount" class="px-4 py-1">
                 <div class="text-xs space-y-0.5">
-                  <div v-for="c in pod.containers" :key="c.name" class="flex items-center gap-3">
+                  <div v-for="c in pod.containers" :key="c.name" class="strip gap-3">
                     <span :class="c.ready ? 'text-emerald-400' : 'text-red-400'">{{ c.ready ? "●" : "○" }}</span>
                     <span class="text-zinc-400 w-32 truncate">{{ c.name }}</span>
                     <span class="text-zinc-500 w-14 text-right">{{ c.cpu !== null ? `${c.cpu.toFixed(1)}m` : c.requests.cpu || "-" }}</span>

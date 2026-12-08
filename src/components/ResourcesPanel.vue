@@ -172,28 +172,32 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
 
 <template>
   <div>
-    <div class="flex items-center gap-1 mb-2 flex-wrap">
-      <button v-for="t in RESOURCE_TYPES" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
-        {{ t }}<span class="tab-count">{{ count(t) }}</span
-        ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
-      </button>
-      <select v-model="namespaceFilter" class="field ml-auto max-w-28" title="Namespace">
-        <option value="">all ns</option>
-        <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
-      </select>
-      <input
-        ref="searchEl"
-        v-model="searchFilter"
-        type="search"
-        placeholder="Search name or namespace"
-        title="Filters every list (⌘K or /)"
-        class="field placeholder-zinc-600 w-28 sm:w-56"
-        @keydown.escape="searchEl?.blur()"
-      />
-      <span class="text-zinc-600" title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs and shell · x containers · r refresh · ` bottom panel"
-        ><Keyboard :size="14"
-      /></span>
-      <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
+    <div class="flex flex-col sm:flex-row sm:items-center gap-1 mb-2">
+      <div class="strip gap-1 sm:flex-1 min-w-0">
+        <button v-for="t in RESOURCE_TYPES" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
+          {{ t }}<span class="tab-count">{{ count(t) }}</span
+          ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1">
+        <select v-model="namespaceFilter" class="field max-w-28" title="Namespace">
+          <option value="">all ns</option>
+          <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
+        </select>
+        <input
+          ref="searchEl"
+          v-model="searchFilter"
+          type="search"
+          placeholder="Search name or namespace"
+          title="Filters every list (⌘K or /)"
+          class="field placeholder-zinc-600 flex-1 min-w-0 sm:flex-none sm:w-56"
+          @keydown.escape="searchEl?.blur()"
+        />
+        <span class="text-zinc-600" title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs and shell · x containers · r refresh · ` bottom panel"
+          ><Keyboard :size="14"
+        /></span>
+        <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
+      </div>
     </div>
 
     <Failed :of="RESOURCE_NAMES" />

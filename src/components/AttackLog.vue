@@ -12,7 +12,7 @@ const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.m
 
 <template>
   <div>
-    <div v-if="attackStats" class="flex gap-4 mb-2 text-xs flex-wrap">
+    <div v-if="attackStats" class="strip gap-4 mb-2 text-xs">
       <span class="text-zinc-500">ATTACKS</span>
       <span class="text-zinc-400"
         >1h:<span class="text-amber-400">{{ attackStats.last1h }}</span></span
@@ -22,7 +22,7 @@ const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.m
       >
     </div>
 
-    <div v-if="attackStats?.topIPs?.length" class="flex gap-3 mb-2 text-xs flex-wrap items-center">
+    <div v-if="attackStats?.topIPs?.length" class="strip gap-3 mb-2 text-xs">
       <span class="text-zinc-600">top:</span>
       <ExpandableList :items="attackStats.topIPs" :limit="5">
         <template #default="{ item }">

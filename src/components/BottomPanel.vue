@@ -44,15 +44,15 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
       @pointerdown="($event.target as HTMLElement).setPointerCapture($event.pointerId)"
       @pointermove="resize"
     />
-    <div class="flex items-center gap-1 flex-wrap px-2 sm:px-3 py-1 cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
+    <div class="strip gap-1 px-2 sm:px-3 py-1 cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
       <button v-for="t in tabs" :key="t" :title="TITLES[t]" class="tab" :class="{ 'tab-on': panelTab === t }" @click.stop="panelTab = panelTab === t ? null : t">
         <component :is="ICONS[t]" :size="14" />
         <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
         <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>
       </button>
-      <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-auto sm:order-last sm:ml-2" />
-      <SystemPanel class="w-full justify-between sm:w-auto sm:justify-end sm:ml-auto" />
+      <SystemPanel class="ml-auto pl-3" />
+      <component :is="panelTab ? ChevronDown : ChevronUp" :size="14" class="text-zinc-500 ml-2" />
     </div>
     <div v-show="panelTab" class="border-t border-zinc-800/50" :style="{ height: height + 'px' }">
       <ExecTerminal v-if="terminalStarted" v-show="panelTab === 'terminal'" class="px-3 py-2" path="/ws/node" />
