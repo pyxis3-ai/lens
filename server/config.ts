@@ -39,6 +39,7 @@ export const config = {
   diskScanInterval: 6 * 3600_000,
   bigFileMB: 100,
   machineCacheTTL: 600_000,
+  fail2banCacheTTL: 30_000,
   geoipClaim: process.env.GEOIP_CLAIM || "",
   geoipReloadInterval: 6 * 3600_000,
   backupCronJob: process.env.BACKUP_CRONJOB || "",

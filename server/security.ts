@@ -2,6 +2,7 @@ import { readFile } from "fs/promises";
 import { k8s } from "./k8s";
 import { config } from "./config";
 import { bump, topN } from "./util";
+import { memo } from "./cache";
 import { host } from "./host";
 import type { SecuritySummary } from "../src/lib/types";
 
@@ -82,7 +83,7 @@ export const security = {
     return { fail2ban: f2b, totalBanned, totalProbes };
   },
 
-  async fail2ban() {
+  fail2ban: memo(config.fail2banCacheTTL, async () => {
     let log = "";
     try {
       log = await readFile(config.f2bLog, "utf-8");
@@ -90,7 +91,7 @@ export const security = {
       console.error("[security] Failed to read fail2ban log:", (e as Error).message);
     }
     return parseFail2ban(log, config.hostAccess ? await host(["fail2ban-client", "banned"]) : "");
-  },
+  }),
 
   async sshAttacks() {
     try {
@@ -106,6 +107,8 @@ export const security = {
   },
 
   async unban(jail: string, ip: string) {
-    return { ok: (await host(["fail2ban-client", "set", jail, "unbanip", ip])).trim() === "1" };
+    const ok = (await host(["fail2ban-client", "set", jail, "unbanip", ip])).trim() === "1";
+    await this.fail2ban(true);
+    return { ok };
   },
 };
