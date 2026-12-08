@@ -114,9 +114,9 @@ async function backups(sizes: Map<string, number>): Promise<DiskReport["backups"
 
 async function measure(): Promise<Pick<DiskReport, "volumes" | "folders" | "backups">> {
   const volumes = await volumePaths();
-  const levels = Math.max(3, depth(config.backupDir), ...volumes.map((v) => depth(v.path)));
+  const levels = Math.max(4, depth(config.backupDir), ...volumes.map((v) => depth(v.path)));
   const { sizes, folders } = parseDu(
-    await host(["nice", "-n", "19", "ionice", "-c", "3", "du", "-xB1", "-d", String(levels), "/"]),
+    await host(["nice", "-n", "19", "ionice", "-c", "3", "du", "-axB1", "-d", String(levels), "/"]),
     volumes.map((v) => v.path),
   );
   for (const v of volumes) v.bytes = sizes.get(v.path) ?? null;

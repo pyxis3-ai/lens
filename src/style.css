@@ -70,7 +70,7 @@ svg.lucide {
     @apply w-full text-xs;
   }
   table.data th {
-    @apply px-2 py-1 text-left text-zinc-600;
+    @apply px-2 py-1 text-left text-zinc-600 whitespace-nowrap;
   }
   table.data thead tr {
     @apply border-b border-zinc-800;

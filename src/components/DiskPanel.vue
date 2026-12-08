@@ -118,18 +118,18 @@ onUnmounted(() => clearInterval(timer));
       </div>
       <div class="card overflow-x-auto">
         <div class="flex items-center gap-3 mb-1">
-          <span class="text-zinc-500">BIGGEST FOLDERS OUTSIDE THE VOLUMES</span>
+          <span class="text-zinc-500">BIGGEST FILES AND FOLDERS OUTSIDE THE VOLUMES</span>
         </div>
         <table class="data">
           <thead>
             <tr>
-              <th>FOLDER</th>
+              <th>PATH</th>
               <th class="text-right">SIZE</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="f in diskReport.folders" :key="f.path + f.own" class="row-hover">
-              <td class="text-zinc-300">{{ f.path }}<span v-if="f.own" class="text-zinc-600 ml-1.5">files and smaller folders directly inside</span></td>
+              <td class="text-zinc-300">{{ f.path }}<span v-if="f.own" class="text-zinc-600 ml-1.5">what is directly inside, not listed below</span></td>
               <td class="text-right text-zinc-300">{{ formatBytes(f.bytes) }}</td>
             </tr>
           </tbody>

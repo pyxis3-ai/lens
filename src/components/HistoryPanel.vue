@@ -30,7 +30,8 @@ const charts = computed(() =>
   props.series.map((s) => {
     const values = filled.value.map((p) => p[s.key]);
     const max = Math.max(1, ...(s.lines ?? []).map((l) => l.v * 1.25), ...values);
-    return { ...s, max, values };
+    const average = Math.round((values.reduce((a, v) => a + v, 0) / values.length) * 10) / 10;
+    return { ...s, max, summary: values.length ? `average ${s.format(average)}, highest ${s.format(Math.max(...values))}` : "" };
   }),
 );
 
@@ -40,10 +41,7 @@ const when = (ts: number) => new Date(ts * 1000).toLocaleString([], { month: "sh
 const readout = computed(() => {
   const c = hover.value === null ? null : cols.value[hover.value];
   if (c) return `${when(c.ts)} · ${c.point ? props.series.map((s) => `${s.label} ${s.format(c.point![s.key])}`).join(" · ") : "no samples"}`;
-  if (!filled.value.length) return "No samples in this range.";
-  return charts.value
-    .map((s) => `${s.label} average ${s.format(Math.round((s.values.reduce((a, v) => a + v, 0) / s.values.length) * 10) / 10)}, highest ${s.format(Math.max(...s.values))}`)
-    .join(" · ");
+  return filled.value.length ? "Point at a bar for that moment." : "No samples in this range.";
 });
 </script>
 
@@ -56,10 +54,12 @@ const readout = computed(() => {
         <button v-for="(_, r) in RANGES" :key="r" class="tab" :class="{ 'tab-on': range === r }" @click="range = r">{{ r }}</button>
       </div>
     </div>
-    <div class="text-zinc-300 mb-1.5">{{ readout }}</div>
+    <div class="mb-1.5" :class="hover === null ? 'text-zinc-600' : 'text-zinc-300'">{{ readout }}</div>
     <div class="grid grid-cols-1 gap-x-6" :class="series.length > 2 && 'lg:grid-cols-2'">
       <div v-for="c in charts" :key="c.key" class="mb-1.5">
-        <div class="text-zinc-600 text-[10px] mb-0.5">{{ c.label }} (scale 0 to {{ c.format(Math.round(c.max)) }})</div>
+        <div class="text-zinc-500 mb-0.5">
+          {{ c.label }} <span class="text-zinc-300">{{ c.summary }}</span> <span class="text-zinc-600 text-[10px]">scale 0 to {{ c.format(Math.round(c.max)) }}</span>
+        </div>
         <div class="relative pr-14">
           <svg :viewBox="`0 0 ${cols.length * W} ${H}`" preserveAspectRatio="none" class="block w-full h-14" @mouseleave="hover = null">
             <template v-for="(col, i) in cols" :key="col.ts">
