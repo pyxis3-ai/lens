@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, HeartPulse, Shield, ScrollText, Terminal, ChevronDown, ChevronUp } from "@lucide/vue";
+import { Bell, HeartPulse, Shield, ScrollText, FileSearch, Terminal, ChevronDown, ChevronUp } from "@lucide/vue";
 import { ref, computed, defineAsyncComponent, watch, onMounted, onUnmounted } from "vue";
 import { activeAlerts, services, security, panelTab, hostAccess } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
@@ -8,12 +8,13 @@ import NodePanel from "./NodePanel.vue";
 import SecurityTabs from "./SecurityTabs.vue";
 import EventsPanel from "./EventsPanel.vue";
 import DiskPanel from "./DiskPanel.vue";
+import LogSearch from "./LogSearch.vue";
 import StealPanel from "./StealPanel.vue";
 import SystemPanel from "./SystemPanel.vue";
 
-const ICONS = { alerts: Bell, health: HeartPulse, security: Shield, events: ScrollText, terminal: Terminal };
-const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events and certificates", terminal: "Terminal on the server" };
-const tabs = computed(() => [...(["alerts", "health", "security", "events"] as const), ...(hostAccess.value ? (["terminal"] as const) : [])]);
+const ICONS = { alerts: Bell, health: HeartPulse, security: Shield, events: ScrollText, logs: FileSearch, terminal: Terminal };
+const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events and certificates", logs: "Search the logs of every pod", terminal: "Terminal on the server" };
+const tabs = computed(() => [...(["alerts", "health", "security", "events", "logs"] as const), ...(hostAccess.value ? (["terminal"] as const) : [])]);
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
@@ -61,6 +62,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <NodePanel v-else-if="panelTab === 'node'" />
         <SecurityTabs v-else-if="panelTab === 'security'" />
         <EventsPanel v-else-if="panelTab === 'events'" />
+        <LogSearch v-else-if="panelTab === 'logs'" />
         <DiskPanel v-else-if="panelTab === 'disk'" />
         <StealPanel v-else-if="panelTab === 'steal'" />
       </div>

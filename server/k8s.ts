@@ -34,7 +34,7 @@ export async function k8sGet(path: string): Promise<any> {
   }
 }
 
-async function k8sWrite(method: string, path: string, body?: any): Promise<{ ok: boolean; status: number; data: any }> {
+export async function k8sWrite(method: string, path: string, body?: any): Promise<{ ok: boolean; status: number; data: any }> {
   const t = await k8sGetToken();
   if (!t) return { ok: false, status: 401, data: { error: "No token" } };
   try {

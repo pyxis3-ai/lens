@@ -78,7 +78,7 @@ async function unban(jail: string, ip: string) {
                   <table class="data">
                     <tbody>
                       <tr v-for="ip in jail.probeIPs" :key="ip" class="row-hover">
-                        <td class="text-amber-400/80"><Ip :ip="ip" /></td>
+                        <td class="text-amber-400/80"><Ip :ip="ip" bannable /></td>
                       </tr>
                     </tbody>
                   </table>

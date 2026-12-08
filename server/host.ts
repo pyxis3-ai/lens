@@ -154,7 +154,12 @@ export const disk = {
 export const machine = memo(config.machineCacheTTL, async (): Promise<Machine | null> => {
   if (!config.hostAccess) return null;
   const [simulation, packages] = await Promise.all([host(["apt-get", "-s", "upgrade"]), readFile(`${HOST_ROOT}/var/run/reboot-required.pkgs`, "utf-8").catch(() => "")]);
-  return { updates: parseUpdates(simulation), rebootRequired: existsSync(`${HOST_ROOT}/var/run/reboot-required`), rebootPackages: [...new Set(packages.split("\n").filter(Boolean))] };
+  return {
+    updates: parseUpdates(simulation),
+    rebootRequired: existsSync(`${HOST_ROOT}/var/run/reboot-required`),
+    rebootPackages: [...new Set(packages.split("\n").filter(Boolean))],
+    banJail: config.banJail,
+  };
 });
 
 export async function nodeShell() {

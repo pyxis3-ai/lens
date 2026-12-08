@@ -27,7 +27,7 @@ const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.m
       <ExpandableList :items="attackStats.topIPs" :limit="5">
         <template #default="{ item }">
           <span class="text-zinc-500"
-            ><Ip :ip="item.ip" /> <span class="text-red-400">{{ item.c }}</span></span
+            ><Ip :ip="item.ip" bannable /> <span class="text-red-400">{{ item.c }}</span></span
           >
         </template>
       </ExpandableList>
@@ -51,7 +51,7 @@ const cause = (a: NginxAttack) => a.rules?.find((r) => !/Anomaly Score/.test(r.m
           <template v-for="(a, i) in attacks" :key="i">
             <tr class="cursor-pointer" :class="expandedRow === i ? 'bg-zinc-800/30' : 'row-hover'" @click="expandedRow = expandedRow === i ? -1 : i">
               <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
-              <td class="text-zinc-400"><Ip :ip="a.ip" /></td>
+              <td class="text-zinc-400"><Ip :ip="a.ip" bannable /></td>
               <td :class="httpStatusColor(a.status)">{{ a.status }}</td>
               <td class="text-zinc-500">{{ a.method }}</td>
               <td class="text-zinc-500 max-w-28 truncate">{{ a.host }}</td>

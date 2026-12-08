@@ -10,6 +10,9 @@ import { llm } from "./llm";
 import { isIP } from "net";
 import { disk, machine, nodeShell } from "./host";
 import { locate } from "./geo";
+import { searchLogs } from "./logs";
+import { editable, resource } from "./resource";
+import { bannable } from "./security";
 
 function clampInt(val: string | null, fallback: number, min: number, max: number): number {
   const n = parseInt(val || String(fallback));
@@ -37,6 +40,11 @@ const GET_ROUTES: Record<string, () => unknown> = {
   "/api/security/stats": () => store.getAttackStats(),
   "/api/alerts/thresholds": () => getThresholds(),
 };
+
+function objectPath(kind: string | null, namespace: string | null, name: string | null) {
+  const group = DESCRIBE_KINDS[kind || ""];
+  return group && `${group[0] ? `/apis/${group[0]}/v1` : "/api/v1"}/namespaces/${encodeURIComponent(namespace || "")}/${group[1]}/${encodeURIComponent(name || "")}`;
+}
 
 const JAIL = /^[\w-]+$/;
 
@@ -100,10 +108,15 @@ const server = Bun.serve({
       if (path === "/api/security/bans" && config.hostAccess) return JAIL.test(q.get("jail") || "") ? Response.json(await security.bans(q.get("jail")!)) : Response.json([], { status: 400 });
       if (path === "/api/steal") return Response.json(store.stealHistory(clampInt(q.get("hours"), 24, 1, 24 * config.retentionDays)));
       if (path === "/api/describe") {
-        const kind = DESCRIBE_KINDS[q.get("kind") || ""];
-        if (!kind) return Response.json({ error: "unknown kind" }, { status: 400 });
-        const base = kind[0] ? `/apis/${kind[0]}/v1` : "/api/v1";
-        return Response.json(await k8sGet(`${base}/namespaces/${encodeURIComponent(q.get("namespace") || "")}/${kind[1]}/${encodeURIComponent(q.get("name") || "")}`));
+        const target = objectPath(q.get("kind"), q.get("namespace"), q.get("name"));
+        if (!target) return Response.json({ error: "unknown kind" }, { status: 400 });
+        const object = await k8sGet(target);
+        return Response.json({ object, editable: object && editable(object), versions: store.edits(target) });
+      }
+      if (path === "/api/logs/search") {
+        const namespace = q.get("namespace") || "";
+        if (!q.get("q") || !/^[a-z0-9-]*$/.test(namespace)) return Response.json([], { status: 400 });
+        return Response.json(await searchLogs(q.get("q")!, namespace));
       }
       const producer = GET_ROUTES[path];
       if (producer) return Response.json(await producer());
@@ -130,6 +143,15 @@ const server = Bun.serve({
         return Response.json(await k8s.scaleDeployment(namespace, name, r));
       }
       if (path === "/api/geo") return Array.isArray(body.ips) ? Response.json(await locate(body.ips.slice(0, 1000))) : bad();
+      if (path === "/api/resource/save") {
+        const target = objectPath(body.kind, namespace, name);
+        return target && body.object ? Response.json(await resource.save(target, body.object)) : bad();
+      }
+      if (path === "/api/resource/restore") return Number.isInteger(body.version) ? Response.json(await resource.restore(body.version)) : bad();
+      if (path === "/api/security/ban" && config.hostAccess && config.banJail) {
+        const caller = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+        return bannable(body.ip, caller) ? Response.json(await security.ban(body.ip)) : bad("this address cannot be banned: it is private, invalid or your own");
+      }
       if (path === "/api/security/unban" && config.hostAccess) return JAIL.test(body.jail) && isIP(body.ip) ? Response.json(await security.unban(body.jail, body.ip)) : bad();
       if (path === "/api/disk/scan" && config.hostAccess) return Response.json({ ok: true, started: disk.scan() });
       if (path === "/api/disk/prune" && config.hostAccess) return Response.json(await disk.prune());

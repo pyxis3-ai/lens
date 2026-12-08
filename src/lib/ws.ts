@@ -36,7 +36,7 @@ export const sshAttacks = ref<{
 } | null>(null);
 export const namespaceFilter = ref<string>("");
 export const searchFilter = ref("");
-export const panelTab = ref<"alerts" | "health" | "node" | "security" | "events" | "terminal" | "disk" | "steal" | null>(null);
+export const panelTab = ref<"alerts" | "health" | "node" | "security" | "events" | "logs" | "terminal" | "disk" | "steal" | null>(null);
 export const diskReport = ref<DiskReport | null>(null);
 export const hostAccess = computed(() => !!diskReport.value?.available);
 export const machine = ref<Machine | null>(null);

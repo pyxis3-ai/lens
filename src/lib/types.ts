@@ -17,6 +17,7 @@ export interface Machine {
   updates: number | null;
   rebootRequired: boolean;
   rebootPackages: string[];
+  banJail: string;
 }
 
 export interface DiskReport {

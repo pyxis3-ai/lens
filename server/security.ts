@@ -2,6 +2,7 @@ import { readFile } from "fs/promises";
 import { k8s } from "./k8s";
 import { config } from "./config";
 import { bump, topN } from "./util";
+import { isIP } from "net";
 import { memo } from "./cache";
 import { host } from "./host";
 import type { SecuritySummary } from "../src/lib/types";
@@ -31,6 +32,9 @@ export function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fai
     ]),
   );
 }
+
+const PRIVATE = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd]|fe[89ab])/i;
+export const bannable = (ip: string, caller: string) => isIP(ip) !== 0 && ip !== caller && !PRIVATE.test(ip);
 
 export const parseBans = (listing: string) => [...listing.matchAll(/^(\S+)\s.*= (.+)$/gm)].map(([, ip, until]) => ({ ip, until }));
 
@@ -104,6 +108,12 @@ export const security = {
 
   async bans(jail: string) {
     return parseBans(await host(["fail2ban-client", "get", jail, "banip", "--with-time"]));
+  },
+
+  async ban(ip: string) {
+    const ok = (await host(["fail2ban-client", "set", config.banJail, "banip", ip])).trim() === "1";
+    await this.fail2ban(true);
+    return { ok };
   },
 
   async unban(jail: string, ip: string) {

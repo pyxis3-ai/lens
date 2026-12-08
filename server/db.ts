@@ -41,6 +41,13 @@ db.exec(`
     tx REAL NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_metrics_ts ON metrics(ts);
+  CREATE TABLE IF NOT EXISTS edits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    object TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_edits_path ON edits(path);
 `);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -50,6 +57,7 @@ setInterval(() => {
   db.run("DELETE FROM attacks WHERE ts < ?", [cutoff]);
   db.run("DELETE FROM steal WHERE ts < ?", [cutoff]);
   db.run("DELETE FROM metrics WHERE ts < ?", [cutoff]);
+  db.run("DELETE FROM edits WHERE ts < ?", [cutoff]);
 }, config.cleanupInterval);
 
 function history(table: string, columns: string, hours: number): History {
@@ -80,6 +88,14 @@ export const store = {
 
   metricsHistory: (hours: number) =>
     history("metrics", "ROUND(AVG(cpu), 1) AS cpu, ROUND(AVG(memory), 1) AS memory, ROUND(AVG(disk), 1) AS disk, ROUND(AVG(load), 2) AS load, ROUND(AVG(rx)) AS rx, ROUND(AVG(tx)) AS tx", hours),
+
+  saveEdit(path: string, object: string) {
+    db.run("INSERT INTO edits (ts, path, object) VALUES (?, ?, ?)", [nowSec(), path, object]);
+  },
+
+  edits: (path: string) => db.query("SELECT id, ts FROM edits WHERE path = ? ORDER BY id DESC LIMIT 20").all(path) as { id: number; ts: number }[],
+
+  edit: (id: number) => db.query("SELECT path, object FROM edits WHERE id = ?").get(id) as { path: string; object: string } | null,
 
   getThresholds(): Record<string, { warn: number; crit: number }> {
     const rows = db.query("SELECT id, warn, crit FROM alert_thresholds").all() as ThresholdRow[];

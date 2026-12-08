@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
-import { loadMachine, machine, nodes, pods, system } from "../lib/ws";
+import { computed } from "vue";
+import { machine, nodes, pods, system } from "../lib/ws";
 import HistoryPanel from "./HistoryPanel.vue";
 import { barColor, cpuMillis, formatBytes, formatRate, formatUptime, timeAgo } from "../lib/formatters";
-
-onMounted(loadMachine);
 
 const percent = (n: number) => `${n}%`;
 const HISTORY = [

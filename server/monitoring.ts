@@ -63,15 +63,25 @@ export function updateThreshold(id: string, warnValue: unknown, critValue: unkno
 const activeAlerts = new Map<string, Alert>();
 const acknowledgedIds = new Set<string>();
 
+const notified = new Set<string>();
+
 function fire(id: string, level: "warning" | "critical", message: string) {
   if (activeAlerts.has(id) || acknowledgedIds.has(id)) return;
   activeAlerts.set(id, { id, level, message, ts: Date.now(), resolved: false, acknowledged: false });
   console.log(`[ALERT ${level.toUpperCase()}] ${message}`);
-  if (config.alertWebhook) sendWebhook(level, message);
+  setTimeout(() => {
+    if (activeAlerts.get(id)?.message !== message) return;
+    notified.add(id);
+    notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${message}`);
+  }, config.alertNotifyDelay);
 }
 
 function resolve(id: string) {
-  if (activeAlerts.delete(id)) acknowledgedIds.delete(id);
+  const alert = activeAlerts.get(id);
+  if (!alert) return;
+  activeAlerts.delete(id);
+  acknowledgedIds.delete(id);
+  if (notified.delete(id)) notify(`✅ RESOLVED: ${alert.message}`);
 }
 
 export function acknowledgeAlert(id: string): { ok: boolean } {
@@ -90,16 +100,24 @@ export function dismissAlert(id: string): { ok: boolean } {
   return { ok: true };
 }
 
-async function sendWebhook(level: "warning" | "critical", message: string) {
-  try {
-    await fetch(config.alertWebhook, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: `**${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}**: ${message}` }),
-      signal: AbortSignal.timeout(config.webhookTimeout),
-    });
-  } catch (e) {
-    console.error("[alert] webhook failed:", (e as Error).message);
+async function notify(text: string) {
+  const { url, room, token } = config.alertMatrix;
+  const sends = [
+    config.alertWebhook &&
+      fetch(config.alertWebhook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text }), signal: AbortSignal.timeout(config.webhookTimeout) }),
+    url &&
+      room &&
+      token &&
+      fetch(`${url}/_matrix/client/v3/rooms/${encodeURIComponent(room)}/send/m.room.message/${crypto.randomUUID()}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ msgtype: "m.text", body: text }),
+        signal: AbortSignal.timeout(config.webhookTimeout),
+      }),
+  ].filter(Boolean) as Promise<Response>[];
+  for (const result of await Promise.allSettled(sends)) {
+    if (result.status === "rejected") console.error("[alert] notification failed:", (result.reason as Error).message);
+    else if (!result.value.ok) console.error("[alert] notification refused:", result.value.status);
   }
 }
 

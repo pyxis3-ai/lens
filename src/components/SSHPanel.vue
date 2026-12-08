@@ -23,7 +23,7 @@ onMounted(loadSSH);
         <ExpandableList :items="sshAttacks.topIPs" :limit="5">
           <template #default="{ item: [ip, count] }">
             <span class="text-zinc-500"
-              ><Ip :ip="ip" /> <span class="text-red-400">{{ count }}</span></span
+              ><Ip :ip="ip" bannable /> <span class="text-red-400">{{ count }}</span></span
             >
           </template>
         </ExpandableList>
@@ -77,7 +77,7 @@ onMounted(loadSSH);
         <tbody>
           <tr v-for="(a, i) in sshAttacks.recent" :key="i" class="row-hover">
             <td class="text-zinc-600 whitespace-nowrap" :title="a.time">{{ timeAgo(a.time) }}</td>
-            <td class="text-zinc-400"><Ip :ip="a.ip" /></td>
+            <td class="text-zinc-400"><Ip :ip="a.ip" bannable /></td>
             <td :class="a.user === 'root' ? 'text-red-400' : 'text-amber-400'">{{ a.user }}</td>
             <td class="text-zinc-500">{{ a.type }}</td>
           </tr>

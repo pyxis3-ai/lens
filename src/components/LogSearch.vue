@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { getJson, namespaceFilter } from "../lib/ws";
+import { logLineColor, timeAgo } from "../lib/formatters";
+
+type Hit = { time: string; namespace: string; pod: string; container: string; run: number; line: string };
+const query = ref("");
+const hits = ref<Hit[] | null>(null);
+const searching = ref(false);
+
+async function search() {
+  if (!query.value.trim()) return;
+  searching.value = true;
+  try {
+    hits.value = await getJson(`/api/logs/search?q=${encodeURIComponent(query.value)}&namespace=${encodeURIComponent(namespaceFilter.value)}`);
+  } finally {
+    searching.value = false;
+  }
+}
+</script>
+
+<template>
+  <div>
+    <div class="flex items-center gap-3 mb-2">
+      <span class="text-zinc-500">LOGS</span>
+      <input v-model="query" type="search" placeholder="Text to find in every pod's logs, then Enter" class="field placeholder-zinc-600 w-full max-w-xl" @keydown.enter="search" />
+      <span class="text-zinc-600">{{ namespaceFilter ? `in ${namespaceFilter}` : "all namespaces" }}, earlier runs of each container included</span>
+      <span v-if="searching" class="text-zinc-600 animate-pulse">searching...</span>
+      <span v-else-if="hits" class="text-zinc-400 ml-auto">{{ hits.length }} lines</span>
+    </div>
+    <table v-if="hits?.length" class="data">
+      <thead>
+        <tr>
+          <th>AGE</th>
+          <th>NS</th>
+          <th>POD</th>
+          <th>CONTAINER</th>
+          <th class="w-full">LINE</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(h, i) in hits" :key="i" class="row-hover align-top">
+          <td class="text-zinc-600 whitespace-nowrap" :title="h.time">{{ timeAgo(h.time) }}</td>
+          <td class="text-zinc-500 whitespace-nowrap">{{ h.namespace }}</td>
+          <td class="text-zinc-300 whitespace-nowrap">{{ h.pod }}</td>
+          <td class="text-zinc-500 whitespace-nowrap">
+            {{ h.container }}<span v-if="h.run" class="text-zinc-600 ml-1" title="Number of the container's run; it has restarted since">run {{ h.run }}</span>
+          </td>
+          <td class="whitespace-pre-wrap break-all" :class="logLineColor(h.line)">{{ h.line }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-else-if="hits" class="text-zinc-600">no line contains that text</div>
+  </div>
+</template>

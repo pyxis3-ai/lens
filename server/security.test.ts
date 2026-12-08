@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseAuthLog, parseBans, parseFail2ban } from "./security";
+import { bannable, parseAuthLog, parseBans, parseFail2ban } from "./security";
 
 const LOG = `2026-12-07 10:00:00,000 fail2ban.filter [1]: INFO [sshd] Found 1.1.1.1 - 2026-12-07 10:00:00
 2026-12-07 10:00:01,000 fail2ban.actions [1]: NOTICE [sshd] Ban 1.1.1.1
@@ -29,4 +29,10 @@ test("accepted sign-ins are grouped by address and key, newest first", () => {
 
 test("ban times come from fail2ban's own listing", () => {
   expect(parseBans("1.1.1.1 \t2026-12-07 23:55:29 + 3600 = 2026-12-08 00:55:29\n")).toEqual([{ ip: "1.1.1.1", until: "2026-12-08 00:55:29" }]);
+});
+
+test("only a public address that is not the caller's own can be banned", () => {
+  expect(bannable("8.8.8.8", "9.9.9.9")).toBe(true);
+  expect(bannable("8.8.8.8", "8.8.8.8")).toBe(false);
+  for (const ip of ["10.244.0.5", "192.168.1.1", "172.20.0.1", "127.0.0.1", "169.254.1.1", "::1", "fd00::1", "fe80::1", "not-an-ip"]) expect(bannable(ip, "9.9.9.9")).toBe(false);
 });
