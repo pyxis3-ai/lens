@@ -6,7 +6,7 @@ import { security } from "./security";
 import { health } from "./health";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import { disk, machine } from "./host";
+import { machine } from "./host";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
@@ -229,9 +229,6 @@ let lastAttackTs = 0;
 let minute: SystemMetrics[] = [];
 
 async function evaluateHost() {
-  const backups = disk.report().backups;
-  if (backups?.suspended) fire("backup-suspended", "warning", `Backups are switched off: ${backups.cronJob} is suspended${backups.lastRun ? `, last run ${backups.lastRun.slice(0, 10)}` : ""}`);
-  else resolve("backup-suspended");
   const m = await machine();
   if (m?.rebootRequired) fire("reboot-required", "warning", "The server needs a reboot to finish its updates");
   else resolve("reboot-required");
