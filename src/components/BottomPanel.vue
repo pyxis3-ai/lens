@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { Bell, HeartPulse, Shield, ScrollText, Terminal, ChevronDown, ChevronUp } from "@lucide/vue";
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, defineAsyncComponent, watch, onMounted, onUnmounted } from "vue";
 import { activeAlerts, services, security, panelTab, hostAccess } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
 import HealthPanel from "./HealthPanel.vue";
 import NodePanel from "./NodePanel.vue";
 import SecurityTabs from "./SecurityTabs.vue";
 import EventsPanel from "./EventsPanel.vue";
-import ExecTerminal from "./ExecTerminal.vue";
 import DiskPanel from "./DiskPanel.vue";
 import StealPanel from "./StealPanel.vue";
 import SystemPanel from "./SystemPanel.vue";
@@ -15,6 +14,7 @@ import SystemPanel from "./SystemPanel.vue";
 const ICONS = { alerts: Bell, health: HeartPulse, security: Shield, events: ScrollText, terminal: Terminal };
 const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Security", events: "Events and certificates", terminal: "Terminal on the server" };
 const tabs = computed(() => [...(["alerts", "health", "security", "events"] as const), ...(hostAccess.value ? (["terminal"] as const) : [])]);
+const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
 const healthy = computed(() => services.value.filter((s) => s.ok).length);

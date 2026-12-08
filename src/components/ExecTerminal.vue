@@ -2,6 +2,7 @@
 import { ref, watch, onUnmounted, nextTick } from "vue";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import "@xterm/xterm/css/xterm.css";
 
 const props = defineProps<{ path: string }>();
 const termEl = ref<HTMLElement | null>(null);

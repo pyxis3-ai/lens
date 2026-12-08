@@ -144,9 +144,10 @@ const server = Bun.serve({
     const requestedPath = resolve(distRoot, "." + (path === "/" ? "/index.html" : path));
     if (!requestedPath.startsWith(distRoot)) return new Response("Forbidden", { status: 403 });
     const file = Bun.file(requestedPath);
-    if (await file.exists()) return new Response(file);
+    if (await file.exists()) return new Response(file, { headers: { "Cache-Control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" } });
+    if (path.startsWith("/api/")) return Response.json({ error: "not found" }, { status: 404 });
     const index = Bun.file(`${distRoot}/index.html`);
-    if (await index.exists()) return new Response(index);
+    if (await index.exists()) return new Response(index, { headers: { "Cache-Control": "no-cache" } });
 
     return new Response("Not found", { status: 404 });
   },

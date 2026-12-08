@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X } from "@lucide/vue";
-import { computed, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
+import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
 import { postJson } from "../lib/ws";
 import LogViewer from "./LogViewer.vue";
-import ExecTerminal from "./ExecTerminal.vue";
 
+const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const props = defineProps<{ pods: Pod[] }>();
 const focused = ref(-1);
 const expandedPod = ref<string | null>(null);

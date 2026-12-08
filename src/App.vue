@@ -11,10 +11,14 @@ function loadPanel() {
   if (panelTab.value === "events") loadEvents();
 }
 
-function refresh() {
+function reload() {
   loadResources();
-  loadLLM();
   loadPanel();
+}
+
+function refresh() {
+  reload();
+  loadLLM();
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -40,7 +44,7 @@ onMounted(() => {
   loadDisk();
   refresh();
   document.addEventListener("keydown", onKeydown);
-  refreshInterval = setInterval(refresh, 30000);
+  refreshInterval = setInterval(() => document.hidden || reload(), 30000);
 });
 
 onUnmounted(() => {
