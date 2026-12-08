@@ -118,10 +118,12 @@ bun run server    # backend (Bun) on :3002
 ## Run in cluster
 
 ```sh
-docker build -t lens:dev .
+bun install --frozen-lockfile
+bun run build
+bun run server    # serves the built page and the API on :3002 (PORT)
 ```
 
-Deploy as a `Deployment` + `ServiceAccount`. Bind a **read-only** `ClusterRole` (`get`, `list` on every kind you want listed; custom resources and Helm releases, which are Secrets, included) by default. Each action needs its own grant: `update` on a kind to edit it or roll a Deployment back, `delete` to delete, `patch` on `deployments`, `statefulsets` and `daemonsets` to restart, on `deployments/scale` and `statefulsets/scale` to scale and on `nodes` to cordon, `create` on `jobs` to start a CronJob's run, on `pods/eviction` to drain, on `pods/exec` and `pods/attach` for the shell and attach, and `get` and `create` on `pods/proxy` and `services/proxy` for port forwards. For full coverage, mount the host `/proc` (metrics) and the node's `/var/log` (fail2ban), and give the SA read access to the ingress-controller namespace (nginx logs). To see CPU steal on the Node, set `NODE_NAME` from the downward API (`spec.nodeName`) and grant `patch` on `nodes/status`; without it, steal still shows in Lens. The server terminal and the disk tab are opt-in and need the whole machine: set `HOST_ACCESS=true`, run the pod with `hostPID: true` and a `privileged` container, and grant `get`/`list` on `persistentvolumes`; anyone who can open Lens is then root on the node.
+Run these in a pod that has Bun and a checkout of this repository (the `oven/bun` image works), with `DB_PATH` on a writable volume. Deploy as a `Deployment` + `ServiceAccount`. Bind a **read-only** `ClusterRole` (`get`, `list` on every kind you want listed; custom resources and Helm releases, which are Secrets, included) by default. Each action needs its own grant: `update` on a kind to edit it or roll a Deployment back, `delete` to delete, `patch` on `deployments`, `statefulsets` and `daemonsets` to restart, on `deployments/scale` and `statefulsets/scale` to scale and on `nodes` to cordon, `create` on `jobs` to start a CronJob's run, on `pods/eviction` to drain, on `pods/exec` and `pods/attach` for the shell and attach, and `get` and `create` on `pods/proxy` and `services/proxy` for port forwards. For full coverage, mount the host `/proc` (metrics) and the node's `/var/log` (fail2ban), and give the SA read access to the ingress-controller namespace (nginx logs). To see CPU steal on the Node, set `NODE_NAME` from the downward API (`spec.nodeName`) and grant `patch` on `nodes/status`; without it, steal still shows in Lens. The server terminal and the disk tab are opt-in and need the whole machine: set `HOST_ACCESS=true`, run the pod with `hostPID: true` and a `privileged` container, and grant `get`/`list` on `persistentvolumes`; anyone who can open Lens is then root on the node.
 
 ## Where it fits
 

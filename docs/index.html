@@ -639,8 +639,9 @@ bun install
 bun run dev       <span class="c"># frontend</span>
 bun run server    <span class="c"># backend</span>
 
-<span class="c"># or build the image and deploy with a read-only ClusterRole</span>
-docker build -t lens .</pre>
+<span class="c"># or in a pod with a read-only ClusterRole: build the page, then the backend serves it</span>
+bun run build
+bun run server</pre>
       </section>
 
       <section class="close">
