@@ -1,6 +1,6 @@
 import { k8sRead } from "./kube";
 
-export const decodeRelease = (release: string) => JSON.parse(new TextDecoder().decode(Bun.gunzipSync(Buffer.from(Buffer.from(release, "base64").toString(), "base64"))));
+const decodeRelease = (release: string) => JSON.parse(new TextDecoder().decode(Bun.gunzipSync(Buffer.from(Buffer.from(release, "base64").toString(), "base64"))));
 
 async function latest(path: string): Promise<any[]> {
   const newest = new Map<string, any>();

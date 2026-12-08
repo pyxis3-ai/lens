@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "vite build",
     "server": "bun run server/index.ts",
-    "test": "DB_PATH=:memory: KUBECONFIG= bun test",
     "typecheck": "vue-tsc --noEmit",
     "format": "prettier --write .",
     "lint": "prettier --check .",

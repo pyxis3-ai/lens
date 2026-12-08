@@ -20,7 +20,7 @@ const fetchLog = memo(config.nginxCacheTTL, async () => {
   return { records, wafBlocks, blocks: parseBlocks(raw) };
 });
 
-export function parseBlocks(lines: string[]) {
+function parseBlocks(lines: string[]) {
   const blocks = new Map<string, NonNullable<NginxAttack["rules"]>>();
   for (const line of lines) {
     if (!line.startsWith('{"transaction":')) continue;

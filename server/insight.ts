@@ -2,7 +2,7 @@ type Ref = { kind: string; name: string };
 type Branch = Ref & { namespace: string; ok: boolean; note?: string; children: Branch[] };
 export type Finding = Ref & { namespace: string; level: "error" | "warning" | "info"; message: string };
 
-export function podRefs(spec: any): Ref[] {
+function podRefs(spec: any): Ref[] {
   const refs = new Map<string, Ref>();
   const add = (kind: string, name?: string) => name && refs.set(`${kind}/${name}`, { kind, name });
   const source = (v: any) => {

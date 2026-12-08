@@ -38,7 +38,7 @@ export async function volumePaths(): Promise<Volume[]> {
     .filter((v: Volume) => v.path);
 }
 
-export function parseImages(listing: string, usedNames: Set<string>, usedDigests: Set<string>): Image[] {
+function parseImages(listing: string, usedNames: Set<string>, usedDigests: Set<string>): Image[] {
   const byDigest = new Map<string, Image>();
   for (const line of listing.split("\n").slice(1)) {
     const [ref, , digest, size, unit] = line.trim().split(/\s+/);
@@ -52,7 +52,7 @@ export function parseImages(listing: string, usedNames: Set<string>, usedDigests
   return [...byDigest.values()].sort((a, b) => Number(a.used) - Number(b.used) || b.bytes - a.bytes);
 }
 
-export function parseDu(output: string, volumes: string[]): { sizes: Map<string, number>; folders: Folder[] } {
+function parseDu(output: string, volumes: string[]): { sizes: Map<string, number>; folders: Folder[] } {
   const sizes = new Map(
     output
       .split("\n")
@@ -70,7 +70,7 @@ export function parseDu(output: string, volumes: string[]): { sizes: Map<string,
   return { sizes, folders };
 }
 
-export const parseUpdates = (aptSimulation: string) => {
+const parseUpdates = (aptSimulation: string) => {
   const upgraded = aptSimulation.match(/^(\d+) upgraded,/m);
   return upgraded ? Number(upgraded[1]) : null;
 };

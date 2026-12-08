@@ -4,7 +4,7 @@ import { config } from "./config";
 type Ingress = { namespace: string; hosts: string[]; healthPath: string; routes: { host: string; path: string; service?: string; port?: number }[] };
 type Target = { namespace: string; path: string; backend?: string };
 
-export function probeTargets(ingresses: Ingress[]) {
+function probeTargets(ingresses: Ingress[]) {
   const hosts = new Map<string, Target & { routes: (Ingress["routes"][number] & { namespace: string })[] }>();
   for (const ing of ingresses) {
     for (const host of ing.hosts) {
@@ -37,7 +37,7 @@ export const health = {
   },
 };
 
-export const answering = (res: Response) => res.status < 500 || (res.status === 503 && res.headers.has("retry-after"));
+const answering = (res: Response) => res.status < 500 || (res.status === 503 && res.headers.has("retry-after"));
 
 async function ask(url: string, host: string) {
   const start = performance.now();

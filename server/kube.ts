@@ -17,12 +17,8 @@ const clusters = new Map<string, Cluster>([
     HOME,
     {
       name: HOME,
-      get api() {
-        return config.k8sApi;
-      },
-      get ws() {
-        return config.k8sWs;
-      },
+      api: config.k8sApi,
+      ws: config.k8sWs,
       auth: async () => ({
         headers: bearer(
           await homeToken().catch(() => {

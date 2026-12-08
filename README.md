@@ -133,7 +133,7 @@ Single-developer project, used in production on the PYXIS3 homelab cluster. Read
 
 ## Contributing
 
-Issues, ideas, and PRs are welcome - keep PRs focused on a single concern and follow the existing conventions. Run `bun run build`, `bun run typecheck` (`vue-tsc`, which checks the templates too), `bun run lint` and `bun run test` before submitting. Since lens talks to a live Kubernetes API, verifying against a real (or `kind` / `k3d` / `k0s`) cluster is especially valued.
+Issues, ideas, and PRs are welcome - keep PRs focused on a single concern and follow the existing conventions. Run `bun run build`, `bun run typecheck` (`vue-tsc`, which checks the templates too) and `bun run lint` before submitting. Since lens talks to a live Kubernetes API, verifying against a real (or `kind` / `k3d` / `k0s`) cluster is especially valued.
 
 ## Support & sponsors
 

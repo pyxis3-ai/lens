@@ -2,7 +2,7 @@ import { config } from "./config";
 
 export type LogHit = { time: string; namespace: string; pod: string; container: string; run: number; line: string };
 
-export function parseLogHits(output: string): LogHit[] {
+function parseLogHits(output: string): LogHit[] {
   return [...output.matchAll(/^.*\/([^/_]+)_([^/_]+)_[^/]+\/([^/]+)\/(\d+)\.log[^:]*:(\S+) std(?:out|err) [FP] (.*)$/gm)]
     .map(([, namespace, pod, container, run, time, line]) => ({ time, namespace, pod, container, run: Number(run), line }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));

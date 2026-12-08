@@ -6,7 +6,7 @@ import { memo } from "./cache";
 import { host } from "./host";
 import type { SecuritySummary } from "../src/lib/types";
 
-export function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fail2ban"] {
+function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fail2ban"] {
   const jails: Record<string, { banned: Set<string>; totalBanned: number; probes: number; probeIPs: Set<string> }> = {};
   const jail = (name: string) => (jails[name] ??= { banned: new Set(), totalBanned: 0, probes: 0, probeIPs: new Set() });
   for (const line of log.split("\n")) {
@@ -35,9 +35,9 @@ export function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fai
 const PRIVATE = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd]|fe[89ab])/i;
 export const bannable = (ip: string, caller: string) => isIP(ip) !== 0 && ip !== caller && !PRIVATE.test(ip);
 
-export const parseBans = (listing: string) => [...listing.matchAll(/^(\S+)\s.*= (.+)$/gm)].map(([, ip, until]) => ({ ip, until }));
+const parseBans = (listing: string) => [...listing.matchAll(/^(\S+)\s.*= (.+)$/gm)].map(([, ip, until]) => ({ ip, until }));
 
-export function parseAuthLog(log: string) {
+function parseAuthLog(log: string) {
   const attacks: { time: string; ip: string; user: string; type: string }[] = [];
   const ipCounts: Record<string, number> = {};
   const userCounts: Record<string, number> = {};

@@ -160,7 +160,7 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
 
 const stealMessage = (s: Steal) => `The hypervisor took ${s.percent}% of CPU time over the last ${config.stealWindow / 60_000} min; longest pause ${s.longestMs} ms`;
 
-export function stealCondition(s: Steal, warn: number, previous: string, now: string) {
+function stealCondition(s: Steal, warn: number, previous: string, now: string) {
   const status = s.percent > warn ? "True" : "False";
   return {
     type: "CPUSteal",
