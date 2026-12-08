@@ -187,13 +187,7 @@ async function checkCertExpiry() {
   if (config.backupCronJob) {
     const job = await backupJob();
     const hours = (Date.now() - Date.parse(job?.status?.lastSuccessfulTime ?? "")) / 3600_000;
-    const fault = !job
-      ? "cannot be read"
-      : job.spec.suspend
-        ? "is switched off (suspended)"
-        : hours < config.backupMaxAgeHours
-          ? ""
-          : `has not succeeded ${hours ? `for ${Math.round(hours)} hours` : "yet"}`;
+    const fault = !job ? "cannot be read" : job.spec.suspend || hours < config.backupMaxAgeHours ? "" : `has not succeeded ${hours ? `for ${Math.round(hours)} hours` : "yet"}`;
     when("backup", !!fault, "critical", `The backup job ${config.backupCronJob} ${fault}`);
   }
   const [news] = await k0sNews(await k8s.list("node"));

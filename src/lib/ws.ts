@@ -2,7 +2,7 @@ import { computed, reactive, ref, toRef, watch, type Ref } from "vue";
 import { act, approve, load, notify } from "./ui";
 import { exactly, matcher, type Row } from "./filter";
 import { KIND_TABS, tabOf } from "./kinds";
-import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Node, AlertThresholds, LLMEndpoint, DiskReport, Geo, Machine } from "./types";
+import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Node, AlertThresholds, LLMEndpoint, DiskReport, Finding, Geo, Machine } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
 export const pods = ref<Pod[]>([]);
@@ -15,6 +15,7 @@ export const connected = ref(false);
 export const attacks = ref<NginxAttack[]>([]);
 export const attackStats = ref<{ last1h: number; last24h: number; topIPs: { ip: string; c: number }[]; topPaths: { uri: string; c: number }[] } | null>(null);
 export const events = ref<K8sEvent[]>([]);
+export const findings = ref<Finding[] | null>(null);
 export const lists = reactive<Record<string, any[]>>({});
 export const nodes = computed<Node[]>(() => lists.node ?? []);
 export const clusters = ref<string[]>([]);
@@ -51,10 +52,12 @@ export function locate(ip: string) {
     });
   unlocated.push(ip);
 }
-export function shown<T extends Row>(items: T[], fault?: (row: T) => boolean): T[] {
+function matching<T extends Row>(items: T[]): T[] {
   const match = matcher(searchFilter.value);
-  return items.filter((i) => (!namespaceFilter.value || !i.namespace || i.namespace === namespaceFilter.value) && match(i) && (!faultsOnly.value || !!fault?.(i)));
+  return items.filter((i) => (!namespaceFilter.value || !i.namespace || i.namespace === namespaceFilter.value) && match(i));
 }
+export const faulty = <T extends Row>(items: T[], fault?: (row: T) => boolean): T[] => matching(items).filter((i) => !!fault?.(i));
+export const shown = <T extends Row>(items: T[], fault?: (row: T) => boolean): T[] => (faultsOnly.value ? faulty(items, fault) : matching(items));
 export function goTo(kind: string, namespace: string, name: string) {
   const tab = tabOf(kind);
   if (!tab) return notify(`Lens has no list of ${kind}s`);
@@ -100,7 +103,7 @@ export const postJson = (url: string, body: unknown) => request(url, { method: "
 
 const loadInto = (target: Ref<any>, url: string, what: string) => load(what, async () => (target.value = await getJson(url)));
 
-export const loadSSH = () => loadInto(sshAttacks, "/api/security/ssh", "SSH sign-ins");
+const loadSSH = () => loadInto(sshAttacks, "/api/security/ssh", "SSH sign-ins");
 export const loadThresholds = () => loadInto(alertThresholds, "/api/alerts/thresholds", "alert thresholds");
 export const loadDisk = () => loadInto(diskReport, "/api/disk", "disk");
 export const loadMachine = () => loadInto(machine, "/api/machine", "machine");
@@ -118,10 +121,12 @@ export const LIST_NAMES = KIND_TABS.map((t) => t.what);
 
 const loadEvents = () => loadInto(events, "/api/events?limit=200", "events");
 
-const loadPanel = () => (panelTab.value === "security" ? loadAttacks() : panelTab.value === "events" && loadEvents());
-export const reload = () => (loadResources(), loadPanel());
-export const refresh = () => (reload(), loadLLM(), panelTab.value === "security" && loadSSH());
-watch(panelTab, loadPanel);
+export const loadScan = () => loadInto(findings, "/api/scan", "the scan");
+const loadPanel = () => panelTab.value === "security" && loadAttacks();
+export const reload = () => (loadResources(), loadEvents(), loadPanel());
+const loadSecurity = () => (loadPanel(), panelTab.value === "security" && loadSSH());
+export const refresh = () => (reload(), loadLLM(), loadScan(), loadSecurity());
+watch(panelTab, loadSecurity);
 
 function loadResources() {
   const open = KIND_TABS.find((t) => t.tab === activeTab.value)?.kind ?? (activeTab.value.includes(".") ? activeTab.value : null);

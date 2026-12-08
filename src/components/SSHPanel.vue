@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
-import { sshAttacks, loadSSH } from "../lib/ws";
+import { sshAttacks } from "../lib/ws";
 import { timeAgo } from "../lib/formatters";
 import ExpandableList from "./ExpandableList.vue";
 import Ip from "./Ip.vue";
-
-onMounted(loadSSH);
 import Heads from "./Heads";
 </script>
 

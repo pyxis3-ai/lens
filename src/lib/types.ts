@@ -114,3 +114,5 @@ export type LLMEndpoint = {
   servedBy?: string;
   error?: string;
 };
+
+export type Finding = { level: "error" | "warning" | "info"; kind: string; namespace: string; name: string; message: string };

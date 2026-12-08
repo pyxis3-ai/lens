@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Bell, HeartPulse, Shield, ScrollText, FileSearch, Terminal, ChevronDown, ChevronUp } from "@lucide/vue";
 import { ref, computed, defineAsyncComponent, watch, onMounted, onUnmounted } from "vue";
-import { activeAlerts, services, security, panelTab, hostAccess } from "../lib/ws";
+import { activeAlerts, events, services, security, panelTab, hostAccess } from "../lib/ws";
 import AlertsPanel from "./AlertsPanel.vue";
 import HealthPanel from "./HealthPanel.vue";
 import NodePanel from "./NodePanel.vue";
@@ -18,6 +18,7 @@ const tabs = computed(() => [...(["alerts", "health", "security", "events", "log
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const height = ref(320);
 const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
+const warnings = computed(() => events.value.filter((e) => e.type === "Warning").length);
 const healthy = computed(() => services.value.filter((s) => s.ok).length);
 const terminalStarted = ref(false);
 watch(panelTab, (tab) => (terminalStarted.value ||= tab === "terminal"));
@@ -49,6 +50,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
         <component :is="ICONS[t]" :size="14" />
         <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
+        <span v-if="t === 'events' && warnings" class="text-amber-400" title="Warning events">{{ warnings }}</span>
         <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>
       </button>
       <SystemPanel class="ml-auto pl-3" />

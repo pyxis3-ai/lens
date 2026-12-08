@@ -128,6 +128,7 @@ export const KIND_TABS: KindTab[] = [
     tab: "cert",
     kind: "certificate",
     what: "certificates",
+    eager: true,
     fault: (r) => !r.ready,
     cols: [
       ns,
@@ -161,6 +162,7 @@ export const KIND_TABS: KindTab[] = [
     tab: "pv",
     kind: "pv",
     what: "volumes",
+    eager: true,
     fault: (r) => !["Bound", "Available"].includes(r.status),
     cols: [
       nm,
@@ -178,6 +180,7 @@ export const KIND_TABS: KindTab[] = [
     tab: "helm",
     kind: "helm",
     what: "Helm releases",
+    eager: true,
     readOnly: true,
     fault: (r) => r.status !== "deployed",
     cols: [ns, nm, count("REVISION", "revision"), good("STATUS", "status", "deployed"), text("CHART", "chart", "text-zinc-400"), text("APP VERSION", "appVersion"), age],

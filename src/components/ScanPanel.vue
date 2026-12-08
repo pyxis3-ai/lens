@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
-import { getJson, goTo, shown } from "../lib/ws";
-import { load } from "../lib/ui";
+import { computed, ref } from "vue";
+import { findings, goTo, loadScan, shown } from "../lib/ws";
 import Failed from "./Failed.vue";
 
-type Finding = { level: "error" | "warning" | "info"; kind: string; namespace: string; name: string; message: string };
 const LEVELS = { error: "text-red-400", warning: "text-amber-400", info: "text-zinc-500" } as const;
-const findings = ref<Finding[] | null>(null);
 const hidden = ref(new Set<string>(["info"]));
-const refresh = () => load("the scan", async () => (findings.value = await getJson("/api/scan")));
-onMounted(refresh);
 
 const matching = computed(() => shown(findings.value ?? [], (f) => f.level === "error"));
 const rows = computed(() => matching.value.filter((f) => !hidden.value.has(f.level)));
@@ -26,7 +21,7 @@ import Heads from "./Heads";
       <button v-for="(cls, level) in LEVELS" :key="level" class="tab" :class="{ 'tab-on': !hidden.has(level) }" @click="toggle(level)">
         <span :class="cls">{{ level }}</span><span class="tab-count">{{ count(level) }}</span>
       </button>
-      <button class="icon-btn ml-auto" title="Scan again" @click="refresh"><RefreshCw :size="13" /></button>
+      <button class="icon-btn ml-auto" title="Scan again" @click="loadScan"><RefreshCw :size="13" /></button>
     </div>
     <Failed :of="['the scan']" />
     <div v-if="!findings" class="text-zinc-600 animate-pulse">scanning...</div>

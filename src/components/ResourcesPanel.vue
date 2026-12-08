@@ -7,6 +7,8 @@ import {
   loadKind,
   refresh,
   shown,
+  faulty,
+  findings,
   namespaceFilter,
   searchFilter,
   faultsOnly,
@@ -73,7 +75,13 @@ function cycleTab(dir: number) {
 
 const searchEl = ref<HTMLInputElement | null>(null);
 const allNamespaces = computed(() => [...new Set<string>([...pods.value.map((p) => p.namespace), ...(lists.namespace ?? []).map((n) => n.name)])].sort());
-const podIssues = computed(() => shown(pods.value).filter((p) => POD_FAULT(p) || (p.status !== "Succeeded" && p.restarts > 0)).length);
+function unhealthy(tab: string) {
+  if (tab === "llm") return llmEndpoints.value.filter((e) => e.status !== "ok").length;
+  if (tab === "pods") return faulty(pods.value, (p) => POD_FAULT(p) || (p.status !== "Succeeded" && p.restarts > 0)).length;
+  if (tab === "scan") return faulty(findings.value ?? [], (f) => f.level === "error").length;
+  const t = KIND_TABS.find((k) => k.tab === tab);
+  return t ? faulty(lists[t.kind] ?? [], t.fault).length : 0;
+}
 
 defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
 </script>
@@ -84,7 +92,9 @@ defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
       <div class="strip gap-1 sm:flex-1 min-w-0">
         <button v-for="t in tabs" :key="t" @click="activeTab = t" :class="{ 'tab-on': activeTab === t }" class="tab">
           {{ t }}<span class="tab-count">{{ count(t) }}</span
-          ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
+          ><span v-if="unhealthy(t)" class="text-amber-300 ml-0.5" :title="t === 'pods' ? 'Pods that are not ready or have restarted' : t === 'scan' ? 'Errors the scan found' : 'Not healthy'">{{
+            unhealthy(t)
+          }}</span>
         </button>
       </div>
       <div class="flex items-center gap-1">
