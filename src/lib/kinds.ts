@@ -144,7 +144,7 @@ export const KIND_TABS: KindTab[] = [
       age,
     ],
   },
-  { tab: "ns", kind: "namespace", what: "namespaces", fault: (r) => r.status !== "Active", cols: [nm, good("STATUS", "status", "Active"), age] },
+  { tab: "ns", kind: "namespace", what: "namespaces", eager: true, fault: (r) => r.status !== "Active", cols: [nm, good("STATUS", "status", "Active"), age] },
   { tab: "sa", kind: "serviceaccount", what: "service accounts", cols: [ns, nm, count("SECRETS", "secrets"), age] },
   { tab: "role", kind: "role", what: "roles", cols: [ns, nm, count("RULES", "rules"), age] },
   { tab: "crole", kind: "clusterrole", what: "cluster roles", cols: [nm, count("RULES", "rules"), age] },

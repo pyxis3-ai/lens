@@ -72,7 +72,7 @@ function cycleTab(dir: number) {
 }
 
 const searchEl = ref<HTMLInputElement | null>(null);
-const allNamespaces = computed(() => [...new Set(pods.value.map((p) => p.namespace))].sort());
+const allNamespaces = computed(() => [...new Set<string>([...pods.value.map((p) => p.namespace), ...(lists.namespace ?? []).map((n) => n.name)])].sort());
 const podIssues = computed(() => shown(pods.value).filter((p) => POD_FAULT(p) || (p.status !== "Succeeded" && p.restarts > 0)).length);
 
 defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });

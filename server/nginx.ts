@@ -20,6 +20,8 @@ const fetchLog = memo(config.nginxCacheTTL, async () => {
   return { records, wafBlocks, blocks: parseBlocks(raw) };
 });
 
+const STOPPED = [429, 444];
+
 function parseBlocks(lines: string[]) {
   const blocks = new Map<string, NonNullable<NginxAttack["rules"]>>();
   for (const line of lines) {
@@ -96,9 +98,9 @@ export const nginx = {
       return [second, second - 1, second + 1].map((s) => blocks.get(`${j.remote}|${s}`)).find(Boolean);
     };
     const attacks = records
-      .filter((j) => j.status >= 400)
-      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
       .map((j) => ({ time: j.time, ip: j.remote, method: j.method, uri: j.uri, status: j.status, host: j.host, ua: j.ua, rules: rules(j) }))
+      .filter((a) => a.rules || STOPPED.includes(a.status))
+      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
       .slice(-limit);
     return { attacks, attackCount: attacks.length };
   },
