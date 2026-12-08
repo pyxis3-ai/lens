@@ -13,7 +13,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@lucide/vue": "^1.88.0",
+    "@lucide/vue": "^1.89.0",
     "@tailwindcss/vite": "*",
     "@xterm/addon-fit": "*",
     "@xterm/xterm": "*",
@@ -22,10 +22,10 @@
     "vue": "*"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "@types/node": "*",
     "@vitejs/plugin-vue": "*",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "*",
     "vite": "*",
     "vue-tsc": "^3.4.1"

@@ -19,7 +19,6 @@ export const config = {
   systemInterval: 2000,
   podsInterval: 10000,
   healthInterval: 30000,
-  attackStoreInterval: 15000,
   certCheckInterval: 300_000,
   stealInterval: 60_000,
   stealSampleMs: 1000,

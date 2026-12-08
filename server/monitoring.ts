@@ -1,6 +1,6 @@
 import { config } from "./config";
 import { k8s } from "./k8s";
-import { HOME, inCluster, k8sGet } from "./kube";
+import { HOME, inCluster, k8sGet, kube } from "./kube";
 import { metrics } from "./metrics";
 import { steal } from "./steal";
 import { security } from "./security";
@@ -85,17 +85,11 @@ function resolve(id: string) {
   if (message) notify(`✅ RESOLVED: ${message}`);
 }
 
-export function acknowledgeAlert(id: string): { ok: boolean; error?: string } {
+export function settleAlert(id: string, dismiss: boolean): { ok: boolean; error?: string } {
   const alert = activeAlerts.get(id);
   if (!alert) return { ok: false, error: "that alert is gone" };
+  if (dismiss) activeAlerts.delete(id);
   alert.acknowledged = true;
-  acknowledgedIds.add(id);
-  broadcast("alerts", getActiveAlerts());
-  return { ok: true };
-}
-
-export function dismissAlert(id: string): { ok: boolean; error?: string } {
-  if (!activeAlerts.delete(id)) return { ok: false, error: "that alert is gone" };
   acknowledgedIds.add(id);
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
@@ -251,22 +245,25 @@ export function startMonitoring() {
   loop(
     config.healthInterval,
     async () => {
-      const [h, n] = await Promise.all([health.check(), nginx.analyze()]);
+      const [h, n, { attacks }] = await Promise.all([health.check(), nginx.analyze(), nginx.attacks(config.nginxLogLines)]);
       broadcast("health", h);
       broadcast("nginx", n);
+      const fresh = attacks.filter((a) => Date.parse(a.time) > lastAttackTs);
+      for (const a of fresh) store.saveAttack(a);
+      lastAttackTs = Math.max(lastAttackTs, ...fresh.map((a) => Date.parse(a.time)));
     },
     "health",
   );
 
   loop(
-    config.attackStoreInterval,
+    config.healthInterval,
     async () => {
-      const { attacks } = await nginx.attacks(50);
-      const fresh = attacks.filter((a) => Date.parse(a.time) > lastAttackTs);
-      for (const a of fresh) store.saveAttack(a);
-      lastAttackTs = Math.max(lastAttackTs, ...fresh.map((a) => Date.parse(a.time)));
+      const res = await kube("/api/v1/pods?watch=1");
+      if (!res.ok) throw new Error(`Kubernetes answered ${res.status}, so pods refresh every ${config.podsInterval / 1000} s only`);
+      let due: ReturnType<typeof setTimeout> | undefined;
+      for await (const _ of res.body!) due ??= setTimeout(() => ((due = undefined), void podsOf(HOME)), 1000);
     },
-    "attacks",
+    "pod watch",
   );
 
   loop(config.certCheckInterval, checkCertExpiry, "cert");

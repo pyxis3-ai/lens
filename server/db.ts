@@ -11,6 +11,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS metrics (ts INTEGER NOT NULL, cpu REAL NOT NULL, memory REAL NOT NULL, disk REAL NOT NULL, load REAL NOT NULL, rx REAL NOT NULL, tx REAL NOT NULL);
   CREATE TABLE IF NOT EXISTS edits (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, path TEXT NOT NULL, object TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS notified (id TEXT PRIMARY KEY, message TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS kept (id TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_attacks_ts ON attacks(ts);
   CREATE INDEX IF NOT EXISTS idx_steal_ts ON steal(ts);
   CREATE INDEX IF NOT EXISTS idx_metrics_ts ON metrics(ts);
@@ -33,6 +34,8 @@ function history(table: string, columns: string, hours: number): History {
 export const store = {
   saveAttack: (a: { ip: string; uri: string }) => insert("attacks", { ts: nowSec(), ip: a.ip, uri: a.uri }),
   lastAttack: () => (db.query("SELECT MAX(ts) AS ts FROM attacks").get() as { ts: number | null }).ts ?? 0,
+  keep: (id: string, value: unknown) => db.run("INSERT OR REPLACE INTO kept (id, value) VALUES (?, ?)", [id, JSON.stringify(value)]),
+  kept: <T>(id: string): T | null => JSON.parse((db.query("SELECT value FROM kept WHERE id = ?").get(id) as { value: string } | null)?.value ?? "null"),
   saveSteal: (percent: number, longest: number) => insert("steal", { ts: nowSec(), percent, longest }),
 
   stealSince(ms: number): Steal | null {

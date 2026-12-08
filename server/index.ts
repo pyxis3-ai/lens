@@ -8,7 +8,7 @@ import { k8s } from "./k8s";
 import { security, bannable } from "./security";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import { addClient, removeClient, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
+import { addClient, removeClient, settleAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
 import { startExec, execMessage, stopExec } from "./exec";
 import { llm } from "./llm";
 import { disk, machine, nodeShell } from "./host";
@@ -62,6 +62,7 @@ const server: Bun.Server<any> = Bun.serve({
   },
   error: (e) => Response.json({ ok: false, error: e.message }, { status: e instanceof Refused ? 400 : 500 }),
   websocket: {
+    perMessageDeflate: true,
     open(ws: any) {
       if (ws.data.type === "exec") inCluster(ws.data.cluster, () => startExec(ws));
       else addClient(ws);
@@ -156,8 +157,7 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
     if (path === "/api/security/unban" && config.hostAccess) return JAIL.test(body.jail) && isIP(body.ip) ? Response.json(await security.unban(body.jail, body.ip)) : bad();
     if (path === "/api/disk/scan" && config.hostAccess) return Response.json({ ok: true, started: disk.scan() });
     if (path === "/api/disk/prune" && config.hostAccess) return Response.json(await disk.prune());
-    if (path === "/api/alerts/ack") return hasId ? Response.json(acknowledgeAlert(id)) : bad();
-    if (path === "/api/alerts/dismiss") return hasId ? Response.json(dismissAlert(id)) : bad();
+    if (path === "/api/alerts/ack" || path === "/api/alerts/dismiss") return hasId ? Response.json(settleAlert(id, path.endsWith("dismiss"))) : bad();
     if (path === "/api/alerts/thresholds") return hasId ? Response.json(updateThreshold(id, body.warn, body.crit)) : bad();
   }
 

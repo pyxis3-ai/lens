@@ -3,6 +3,7 @@ import { existsSync } from "fs";
 import { dirname } from "path";
 import { config } from "./config";
 import { memo } from "./cache";
+import { store } from "./db";
 import { k8sGet, parseMem } from "./kube";
 import type { DiskReport, Machine } from "../src/lib/types";
 
@@ -124,12 +125,12 @@ async function measure(): Promise<Pick<DiskReport, "volumes" | "folders" | "back
 }
 
 const EMPTY = { scannedAt: 0, volumes: [], folders: [], images: [], backups: null };
-let report: Omit<DiskReport, "available" | "scanning"> = EMPTY;
+let report: Omit<DiskReport, "available" | "scanning"> = store.kept("disk") ?? EMPTY;
 let scanning: Promise<void> | null = null;
 
 function scan() {
   scanning ??= Promise.all([measure(), images()])
-    .then(([measured, i]) => void (report = { scannedAt: Date.now(), ...measured, images: i }))
+    .then(([measured, i]) => void store.keep("disk", (report = { scannedAt: Date.now(), ...measured, images: i })))
     .catch((e) => void (report = { ...EMPTY, scannedAt: Date.now(), error: (e as Error).message }))
     .finally(() => (scanning = null));
   return scanning;
@@ -148,8 +149,9 @@ export const disk = {
   },
   start() {
     if (!config.hostAccess) return;
-    scan();
-    setInterval(scan, config.diskScanInterval);
+    const due = () => Date.now() - report.scannedAt >= config.diskScanInterval && scan();
+    due();
+    setInterval(due, config.cleanupInterval);
   },
 };
 
