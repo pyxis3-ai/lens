@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 
 type Dialog = { text: string; detail: string; value: string | null; settle: (answer: string | boolean | null) => void };
 export const ui = reactive({
@@ -41,4 +41,20 @@ export async function act(what: string, run: () => Promise<unknown>, quiet = fal
     notify(`${what}: ${(e as Error).message}`);
     return false;
   }
+}
+
+export const copy = (text: string) => act(`Copying ${text}`, () => navigator.clipboard.writeText(text), true).then((done) => done && notify(`Copied ${text}`, true));
+
+export function useMarks<T>(rows: () => T[], key: (row: T) => string) {
+  const marked = ref(new Set<string>());
+  return {
+    marked,
+    chosen: computed(() => rows().filter((r) => marked.value.has(key(r)))),
+    all: computed({
+      get: () => rows().length > 0 && rows().every((r) => marked.value.has(key(r))),
+      set: (on) => (marked.value = new Set(on ? rows().map(key) : [])),
+    }),
+    toggle: (row: T) => void (marked.value.delete(key(row)) || marked.value.add(key(row))),
+    clear: () => (marked.value = new Set()),
+  };
 }

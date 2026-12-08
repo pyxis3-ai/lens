@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser, FileText } from "@lucide/vue";
+import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser, FileText, Zap, Cable, ExternalLink } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
-import { postJson } from "../lib/ws";
-import { act, approve, notify } from "../lib/ui";
+import { postJson, removeAll, killAll, restartAll, cluster, clusterName } from "../lib/ws";
+import { act, approve, copy, notify, useMarks } from "../lib/ui";
+import Marked from "./Marked.vue";
 import LogViewer from "./LogViewer.vue";
 import Describe from "./Describe.vue";
 
@@ -13,7 +14,7 @@ const props = defineProps<{ pods: Pod[] }>();
 const focused = ref(-1);
 const expandedPod = ref<string | null>(null);
 const selectedPod = ref<string | null>(null);
-const drillMode = ref<"logs" | "exec" | "describe">("logs");
+const drillMode = ref<"logs" | "exec" | "attach" | "describe">("logs");
 const editing = ref(false);
 const drillHead = ref<HTMLElement | null>(null);
 const execContainer = ref("");
@@ -28,10 +29,6 @@ function toggleSort(field: typeof sortField.value) {
   }
 }
 
-async function deletePod(pod: Pod) {
-  if (await approve(`Delete ${pod.namespace}/${pod.name}?`)) await act(`Deleting ${pod.namespace}/${pod.name}`, () => postJson("/api/pod/delete", { namespace: pod.namespace, name: pod.name }));
-}
-
 async function resetRestarts() {
   if (await approve("Reset the restart counts of every pod?", "Lens then shows only the restarts that happen from now on. Kubernetes keeps its own totals until a pod is replaced."))
     await act("Resetting the restart counts", () => postJson("/api/pods/restarts/reset", {}));
@@ -44,11 +41,11 @@ function lastStop(pod: Pod) {
   return `Last stop ${timeAgo(t.time)} ago: ${why}`;
 }
 
-async function restartDeploy(pod: Pod) {
-  const deployName = pod.ownerKind === "ReplicaSet" ? pod.ownerName.replace(/-[a-f0-9]+$/, "") : pod.ownerName || pod.name.replace(/-[a-z0-9]+-[a-z0-9]+$/, "").replace(/-[a-z0-9]+$/, "");
-  if (!deployName) return notify(`Cannot tell which deployment ${pod.name} belongs to`);
-  if (await approve(`Restart deployment ${pod.namespace}/${deployName}?`))
-    await act(`Restarting ${pod.namespace}/${deployName}`, () => postJson("/api/deployment/restart", { namespace: pod.namespace, name: deployName }));
+const RUN_BY: Record<string, string> = { ReplicaSet: "deployment", StatefulSet: "statefulset", DaemonSet: "daemonset" };
+function restartOwner(pod: Pod) {
+  const kind = RUN_BY[pod.ownerKind];
+  if (!kind) return notify(`${pod.name} is not run by a deployment, statefulset or daemonset`);
+  restartAll(kind, [{ namespace: pod.namespace, name: kind === "deployment" ? pod.ownerName.replace(/-[a-z0-9]+$/, "") : pod.ownerName }]);
 }
 
 function podKey(pod: Pod) {
@@ -67,15 +64,10 @@ function selectRow(pod: Pod) {
   }
 }
 
-function selectedNs(key: string) {
-  return key.split("/")[0];
-}
-function selectedName(key: string) {
-  return key.split("/")[1];
-}
-function containerNames(key: string): string[] {
-  return props.pods.find((p) => podKey(p) === key)?.containers?.map((c) => c.name) || [];
-}
+const selected = computed(() => props.pods.find((p) => podKey(p) === selectedPod.value));
+const containerNames = computed(() => selected.value?.containers.map((c) => c.name) ?? []);
+const socket = (kind: "exec" | "attach") =>
+  `/ws/${kind}?namespace=${encodeURIComponent(selected.value!.namespace)}&pod=${encodeURIComponent(selected.value!.name)}&container=${encodeURIComponent(execContainer.value)}&cluster=${encodeURIComponent(cluster.value)}`;
 
 function pctOfReq(pod: Pod, type: "cpu" | "mem"): string {
   if (type === "cpu") {
@@ -124,7 +116,11 @@ const sorted = computed(() => {
   return list;
 });
 
-const colCount = 13;
+const colCount = 14;
+const marks = useMarks(() => sorted.value, podKey);
+const { marked, chosen, all } = marks;
+const removeChosen = async () => (await removeAll("pod", chosen.value)) && marks.clear();
+const killChosen = async () => (await killAll(chosen.value)) && marks.clear();
 
 watch(focused, async (idx) => {
   await nextTick();
@@ -155,6 +151,13 @@ function onKeydown(e: KeyboardEvent) {
     expandedPod.value = expandedPod.value === key ? null : key;
     return;
   }
+  const at = pod ?? selected.value;
+  if (e.key === " " && pod) {
+    e.preventDefault();
+    marks.toggle(pod);
+  }
+  if (e.key === "c" && at) copy(at.name);
+  if (e.key === "n" && at) copy(at.namespace);
   if (e.key === "e" && selectedPod.value) drillMode.value = drillMode.value === "exec" ? "logs" : "exec";
   if (e.key === "d" && selectedPod.value) drillMode.value = "describe";
 }
@@ -167,10 +170,15 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
   <div>
     <div v-if="pods.length && !pods[0]?.metricsAvailable" class="text-xs text-amber-500 mb-1"><TriangleAlert :size="12" /> no metrics</div>
 
+    <Marked :count="chosen.length" @clear="marks.clear">
+      <button class="tab hover:text-red-400" @click="removeChosen"><Trash2 :size="12" /> delete</button>
+      <button class="tab hover:text-red-400" @click="killChosen"><Zap :size="12" /> kill now</button>
+    </Marked>
     <div class="overflow-x-auto">
       <table class="data">
         <thead>
           <tr class="select-none">
+            <th class="w-4"><input v-model="all" type="checkbox" class="accent-emerald-500" title="Select all" /></th>
             <th class="w-4"></th>
             <th class="cursor-pointer hover:text-zinc-400" @click="toggleSort('namespace')">NS</th>
             <th class="cursor-pointer hover:text-zinc-400" @click="toggleSort('name')">NAME</th>
@@ -201,6 +209,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                 selectedPod !== podKey(pod) && focused !== idx ? 'row-hover' : '',
               ]"
             >
+              <td @click.stop><input type="checkbox" class="accent-emerald-500" :checked="marked.has(podKey(pod))" @change="marks.toggle(pod)" /></td>
               <td :class="podColor(pod.status, pod.ready)">{{ podSymbol(pod.status, pod.ready) }}</td>
               <td class="text-zinc-500 truncate">{{ pod.namespace }}</td>
               <td class="text-zinc-300 truncate">
@@ -219,8 +228,9 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               <td class="text-zinc-600">{{ pod.ip }}</td>
               <td class="text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
               <td class="text-right">
-                <button @click.stop="deletePod(pod)" class="text-zinc-600 hover:text-red-400 mr-1" title="Delete"><Trash2 :size="12" /></button>
-                <button @click.stop="restartDeploy(pod)" class="text-zinc-600 hover:text-amber-400" title="Restart"><RotateCw :size="12" /></button>
+                <button @click.stop="removeAll('pod', [pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Delete"><Trash2 :size="12" /></button>
+                <button @click.stop="killAll([pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Kill now, without waiting for a clean stop"><Zap :size="12" /></button>
+                <button @click.stop="restartOwner(pod)" class="text-zinc-600 hover:text-amber-400" title="Restart what runs it"><RotateCw :size="12" /></button>
               </td>
             </tr>
             <tr v-if="expandedPod === podKey(pod)" class="bg-zinc-900/30">
@@ -249,24 +259,35 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                     <button @click.stop="drillMode = 'exec'" :class="{ 'tab-on': drillMode === 'exec' }" class="tab" title="Shell">
                       <Terminal :size="13" />
                     </button>
+                    <button @click.stop="drillMode = 'attach'" :class="{ 'tab-on': drillMode === 'attach' }" class="tab" title="Attach to the container's own process">
+                      <Cable :size="13" />
+                    </button>
                     <button @click.stop="drillMode = 'describe'" :class="{ 'tab-on': drillMode === 'describe' }" class="tab" title="Describe and edit">
                       <FileText :size="13" />
                     </button>
                   </div>
-                  <select v-if="drillMode === 'exec' && containerNames(selectedPod).length > 1" v-model="execContainer" @click.stop class="field">
-                    <option v-for="c in containerNames(selectedPod)" :key="c" :value="c">{{ c }}</option>
+                  <select v-if="(drillMode === 'exec' || drillMode === 'attach') && containerNames.length > 1" v-model="execContainer" @click.stop class="field">
+                    <option v-for="c in containerNames" :key="c" :value="c">{{ c }}</option>
                   </select>
+                  <a
+                    v-for="port in pod.ports"
+                    :key="port"
+                    class="tab"
+                    target="_blank"
+                    rel="noopener"
+                    title="Open this port in the browser"
+                    :href="`/forward/${clusterName}/pod/${pod.namespace}/${pod.name}/${port}/`"
+                    @click.stop
+                    ><ExternalLink :size="12" /> {{ port }}</a
+                  >
                   <div :ref="(el) => (drillHead = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
-                  <span class="text-zinc-600 text-xs">e:shell d:describe esc</span>
+                  <span class="text-zinc-600 text-xs">e:shell d:describe c:copy name n:namespace esc</span>
                   <button @click.stop="selectedPod = null" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button>
                 </div>
-                <Describe v-if="drillMode === 'describe'" v-model:editing="editing" kind="pod" :namespace="selectedNs(selectedPod)" :name="selectedName(selectedPod)" :head="drillHead" />
+                <Describe v-if="drillMode === 'describe'" v-model:editing="editing" kind="pod" :namespace="pod.namespace" :name="pod.name" :head="drillHead" @gone="selectedPod = null" />
                 <div v-else class="overflow-auto max-h-96">
-                  <LogViewer v-if="drillMode === 'logs'" :namespace="selectedNs(selectedPod)" :pod="selectedName(selectedPod)" />
-                  <ExecTerminal
-                    v-else-if="drillMode === 'exec' && execContainer"
-                    :path="`/ws/exec?namespace=${encodeURIComponent(selectedNs(selectedPod))}&pod=${encodeURIComponent(selectedName(selectedPod))}&container=${encodeURIComponent(execContainer)}`"
-                  />
+                  <LogViewer v-if="drillMode === 'logs'" :namespace="pod.namespace" :pod="pod.name" :containers="containerNames" />
+                  <ExecTerminal v-else-if="execContainer" :path="socket(drillMode)" />
                 </div>
               </td>
             </tr>

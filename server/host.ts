@@ -3,7 +3,7 @@ import { existsSync } from "fs";
 import { dirname } from "path";
 import { config } from "./config";
 import { memo } from "./cache";
-import { k8sGet, parseMem } from "./k8s";
+import { k8sGet, parseMem } from "./kube";
 import type { DiskReport, Machine } from "../src/lib/types";
 
 export const ENTER_HOST = ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"];

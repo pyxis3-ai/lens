@@ -15,6 +15,7 @@ export const config = {
   maxReplicas: 20,
   k8sApi: process.env.K8S_API || "https://kubernetes.default.svc",
   k8sWs: process.env.K8S_WS || "wss://kubernetes.default.svc",
+  kubeconfig: process.env.KUBECONFIG || "",
   k8sTokenPath: process.env.K8S_TOKEN_PATH || "/var/run/secrets/kubernetes.io/serviceaccount/token",
   systemInterval: 2000,
   podsInterval: 10000,

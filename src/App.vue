@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { connect, loadAttacks, loadEvents, loadResources, loadThresholds, loadLLM, loadDisk, loadMachine, panelTab } from "./lib/ws";
+import { connect, loadAttacks, loadClusters, loadEvents, loadResources, loadThresholds, loadLLM, loadDisk, loadMachine, panelTab } from "./lib/ws";
 import ResourcesPanel from "./components/ResourcesPanel.vue";
 import BottomPanel from "./components/BottomPanel.vue";
 import Overlays from "./components/Overlays.vue";
@@ -41,6 +41,7 @@ watch(panelTab, loadPanel);
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
 onMounted(() => {
   connect();
+  loadClusters();
   loadThresholds();
   loadDisk();
   loadMachine();

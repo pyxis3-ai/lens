@@ -25,7 +25,7 @@ export function probeTargets(ingresses: Ingress[]) {
 
 export const health = {
   async check() {
-    const queue = probeTargets(await k8s.ingresses()).entries();
+    const queue = probeTargets(await k8s.list("ingress")).entries();
     const results: Awaited<ReturnType<typeof probe>>[] = [];
     await Promise.all(
       Array.from({ length: config.healthConcurrency }, async () => {

@@ -1,5 +1,6 @@
 import { config } from "./config";
-import { k8s, k8sGet } from "./k8s";
+import { k8s } from "./k8s";
+import { HOME, inCluster, k8sGet } from "./kube";
 import { metrics } from "./metrics";
 import { steal } from "./steal";
 import { security } from "./security";
@@ -10,20 +11,32 @@ import { machine } from "./host";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
-const LATEST = new Map<string, string>();
+const LATEST = new Map<string, { to: string | null; msg: string }>();
+const PER_CLUSTER = "pods";
+
+async function podsOf(cluster: string) {
+  try {
+    broadcast("pods", await inCluster(cluster, () => k8s.pods()), cluster);
+  } catch (e) {
+    console.error(`[monitoring] pods of ${cluster}:`, (e as Error).message);
+  }
+}
 
 export function addClient(ws: any) {
   WS_CLIENTS.add(ws);
-  for (const msg of LATEST.values()) ws.send(msg);
+  for (const { to, msg } of LATEST.values()) if (!to || to === ws.data.cluster) ws.send(msg);
+  if (ws.data.cluster !== HOME) void podsOf(ws.data.cluster);
 }
 export function removeClient(ws: any) {
   WS_CLIENTS.delete(ws);
 }
 
-export function broadcast(type: string, data: any) {
+export function broadcast(type: string, data: any, cluster = HOME) {
   const msg = JSON.stringify({ type, data, ts: Date.now() });
-  LATEST.set(type, msg);
+  const to = type === PER_CLUSTER ? cluster : null;
+  LATEST.set(`${to}/${type}`, { to, msg });
   for (const ws of WS_CLIENTS) {
+    if (to && ws.data.cluster !== to) continue;
     try {
       ws.send(msg);
     } catch {
@@ -205,7 +218,7 @@ function getActiveAlerts(): Alert[] {
 }
 
 async function checkCertExpiry() {
-  for (const cert of await k8s.certificates()) {
+  for (const cert of await k8s.list("certificate")) {
     if (!cert.notAfter) continue;
     const daysLeft = Math.floor((new Date(cert.notAfter).getTime() - Date.now()) / 86400_000);
     if (daysLeft < config.certCritDays) fire(`cert-${cert.name}-crit`, "critical", `Cert ${cert.name} expires in ${daysLeft}d`);
@@ -265,6 +278,7 @@ export function startMonitoring() {
       evaluateAlerts(sys, pods);
       await evaluateHost();
       broadcast("alerts", getActiveAlerts());
+      for (const cluster of new Set([...WS_CLIENTS].map((ws) => ws.data.cluster as string))) if (cluster !== HOME) await podsOf(cluster);
     },
     "pods",
   );

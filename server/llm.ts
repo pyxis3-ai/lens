@@ -1,4 +1,4 @@
-import { k8sGet } from "./k8s";
+import { k8sGet } from "./kube";
 import { memo } from "./cache";
 import type { LLMEndpoint } from "../src/lib/types";
 

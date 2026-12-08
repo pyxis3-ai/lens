@@ -22,7 +22,7 @@ const expandedEvent = ref(-1);
       <button @click="loadEvents" class="icon-btn ml-auto" title="Refresh"><RefreshCw :size="13" /></button>
     </div>
 
-    <Failed :of="['events and certificates']" />
+    <Failed :of="['events', 'certificates']" />
     <div v-if="active === 'events'">
       <div v-if="!events.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
       <div v-else class="overflow-x-auto">

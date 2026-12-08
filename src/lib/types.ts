@@ -56,6 +56,8 @@ interface ContainerInfo {
 export interface Pod {
   namespace: string;
   name: string;
+  labels: Record<string, string>;
+  ports: number[];
   status: string;
   ready: boolean;
   readyCount: number;
@@ -75,8 +77,10 @@ export interface Pod {
 }
 
 export interface Node {
+  namespace: string;
   name: string;
   status: string;
+  unschedulable: boolean;
   roles: string[];
   cpu: number | null;
   memory: number | null;
@@ -134,6 +138,7 @@ export interface K8sEvent {
 export interface Certificate {
   name: string;
   namespace: string;
+  age: string;
   ready: boolean;
   notAfter: string;
   renewalTime: string;
@@ -166,7 +171,7 @@ export interface AlertThresholds {
   [key: string]: { warn: number; crit: number };
 }
 
-export type ResourceCol = { h: string; r?: boolean; cls?: string | ((row: any) => string); val: (row: any) => any };
+export type ResourceCol = { h: string; r?: boolean; cls?: string | ((row: any) => string); val: (row: any) => any; sort?: (row: any) => any };
 
 export interface LLMEndpoint {
   namespace: string;

@@ -7,7 +7,7 @@ import type { NginxStats, NginxAttack } from "../src/lib/types";
 const fetchLog = memo(config.nginxCacheTTL, async () => {
   const pods = await k8s.podsByLabel(config.nginxNamespace, config.nginxLabel);
   if (!pods.length) return { records: [] as any[], wafBlocks: 0, blocks: parseBlocks([]) };
-  const raw = await k8s.podLogs(config.nginxNamespace, pods[0], undefined, config.nginxLogLines);
+  const raw = await k8s.podLogs(config.nginxNamespace, pods[0], { tail: config.nginxLogLines });
   const records: any[] = [];
   for (const line of raw) {
     if (!line.includes('"status":')) continue;

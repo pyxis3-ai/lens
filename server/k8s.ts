@@ -1,67 +1,16 @@
-import { readFile } from "fs/promises";
-import { config } from "./config";
-import { memo } from "./cache";
+import { cluster, k8sGet, k8sRead, k8sWrite, kube, parseCpu, parseMem, Refused } from "./kube";
+import { KINDS, listPath, meta, objectPath, resolve } from "./kinds";
+import { scan, usedBy, xray } from "./insight";
 import { store } from "./db";
 
-const API = config.k8sApi;
-
-const readToken = memo(config.tokenCacheTTL, async () => (await readFile(config.k8sTokenPath, "utf-8")).trim());
-
-export async function k8sGetToken(): Promise<string> {
-  try {
-    return await readToken();
-  } catch (e) {
-    console.error("[k8s] Failed to read SA token:", (e as Error).message);
-    return "";
-  }
-}
-
-export async function k8sRead(path: string): Promise<any> {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${await readToken()}` }, tls: { rejectUnauthorized: false } });
-  if (!res.ok) throw new Error(`Kubernetes answered ${res.status} for ${path}`);
-  return res.json();
-}
-
-export const k8sGet = (path: string): Promise<any> => k8sRead(path).catch((e) => (console.error(`[k8s] ${(e as Error).message}`), null));
-
-export async function k8sWrite(method: string, path: string, body?: any): Promise<{ ok: boolean; status: number; error?: string }> {
-  const t = await k8sGetToken();
-  if (!t) return { ok: false, status: 401, error: "Lens has no Kubernetes token" };
-  try {
-    const res = await fetch(`${API}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${t}`, "Content-Type": method === "PATCH" ? "application/strategic-merge-patch+json" : "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-      tls: { rejectUnauthorized: false },
-    });
-    if (res.ok) return { ok: true, status: res.status };
-    const error = (await res.json().catch(() => null))?.message || `Kubernetes answered ${res.status}`;
-    console.error(`[k8s] ${method} ${path} → ${res.status}`, error);
-    return { ok: false, status: res.status, error };
-  } catch (e) {
-    return { ok: false, status: 0, error: (e as Error).message };
-  }
-}
-
-function parseCpu(v: string): number {
-  if (!v) return 0;
-  if (v.endsWith("n")) return parseInt(v) / 1e6;
-  if (v.endsWith("m")) return parseFloat(v);
-  return parseFloat(v) * 1000;
-}
-
-const UNITS: Record<string, number> = { Ki: 2 ** 10, Mi: 2 ** 20, Gi: 2 ** 30, Ti: 2 ** 40, k: 1e3, M: 1e6, G: 1e9, T: 1e12, m: 1e-3 };
-
-export function parseMem(v: string): number {
-  const unit = v?.match(/^([0-9.]+)([A-Za-z]+)$/);
-  return unit ? parseFloat(unit[1]) * (UNITS[unit[2]] ?? 1) : parseFloat(v) || 0;
-}
-
-const list = async (path: string, shape: (item: any) => any): Promise<any[]> => ((await k8sRead(path)).items || []).map(shape);
-
-const containerId = (pod: any, status: any) => `${pod.metadata.uid}/${status.name}`;
-
-const meta = (x: any) => ({ namespace: x.metadata.namespace, name: x.metadata.name, age: x.metadata.creationTimestamp });
+const containerId = (pod: any, status: any) => `${cluster().name}/${pod.metadata.uid}/${status.name}`;
+const raw = async (kind: string) => (await k8sRead(listPath(KINDS[kind]))).items || [];
+const pod = (namespace: string, name: string) => objectPath(KINDS.pod, namespace, name);
+const WORKLOADS = ["deployment", "statefulset", "daemonset"];
+const workload = (kind: unknown, allowed: string[], namespace: unknown, name: unknown) => {
+  if (!allowed.includes(kind as string)) throw new Refused(`that works on a ${allowed.join(" or a ")}, not on a ${kind}`);
+  return objectPath(KINDS[kind as string], namespace, name);
+};
 
 export const k8s = {
   async pods() {
@@ -121,6 +70,7 @@ export const k8s = {
 
       return {
         ...meta(p),
+        ports: [...new Set((p.spec.containers || []).flatMap((c: any) => (c.ports || []).filter((x: any) => (x.protocol ?? "TCP") === "TCP").map((x: any) => x.containerPort)))],
         status: p.status.phase,
         ready: readyCount === totalCount && totalCount > 0,
         readyCount,
@@ -140,28 +90,28 @@ export const k8s = {
     });
   },
 
+  async list(id: unknown) {
+    const kind = await resolve(id);
+    return kind.list ? kind.list() : ((await k8sRead(listPath(kind))).items || []).map(kind.shape ?? meta);
+  },
+
   async resetRestarts() {
-    const pods = (await k8sRead("/api/v1/pods")).items || [];
-    store.resetRestarts(pods.flatMap((p: any) => (p.status.containerStatuses || []).filter((c: any) => c.restartCount).map((c: any) => [containerId(p, c), c.restartCount])));
+    store.resetRestarts(
+      cluster().name,
+      (await raw("pod")).flatMap((p: any) => (p.status.containerStatuses || []).filter((c: any) => c.restartCount).map((c: any) => [containerId(p, c), c.restartCount])),
+    );
     return { ok: true };
   },
 
-  async podLogs(namespace: string, pod: string, container?: string, tail = 200) {
-    const t = await k8sGetToken();
-    if (!t || !namespace || !pod) return [];
-
-    const base = `${API}/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(pod)}/log?tailLines=${tail}`;
+  async podLogs(namespace: string, name: string, { container = "", tail = 200, previous = false, timestamps = false } = {}) {
+    const base = `${pod(namespace, name)}/log?tailLines=${tail}${previous ? "&previous=true" : ""}${timestamps ? "&timestamps=true" : ""}`;
     const fetchLog = async (cname: string) => {
-      const res = await fetch(`${base}&container=${encodeURIComponent(cname)}`, { headers: { Authorization: `Bearer ${t}` }, tls: { rejectUnauthorized: false } as any });
-      return res.ok ? (await res.text()).split("\n").filter(Boolean) : [`Error: ${res.status}`];
+      const res = await kube(`${base}&container=${encodeURIComponent(cname)}`);
+      return res.ok ? (await res.text()).split("\n").filter(Boolean) : [`Error: ${(await res.json().catch(() => null))?.message ?? res.status}`];
     };
-
     if (container) return fetchLog(container);
 
-    const podInfo = await k8sGet(`/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(pod)}`);
-    if (!podInfo?.spec?.containers) return ["Error: pod not found"];
-
-    const containers: string[] = podInfo.spec.containers.map((c: any) => c.name);
+    const containers: string[] = (await k8sRead(pod(namespace, name))).spec.containers.map((c: any) => c.name);
     const logs: string[] = [];
     for (const cname of containers) {
       if (containers.length > 1) logs.push(`─── ${cname} ───`);
@@ -170,60 +120,12 @@ export const k8s = {
     return logs;
   },
 
-  podsByLabel(namespace: string, label: string): Promise<string[]> {
-    return list(`/api/v1/namespaces/${encodeURIComponent(namespace)}/pods?labelSelector=${encodeURIComponent(label)}`, (p: any) => p.metadata.name);
-  },
-
-  async nodes() {
-    const [nodeData, topData] = await Promise.all([k8sGet("/api/v1/nodes"), k8sGet("/apis/metrics.k8s.io/v1beta1/nodes")]);
-    if (!nodeData?.items) return [];
-
-    const topMap: Record<string, { cpu: number; memory: number }> = {};
-    for (const t of topData?.items || []) {
-      topMap[t.metadata.name] = {
-        cpu: parseCpu(t.usage?.cpu),
-        memory: parseMem(t.usage?.memory),
-      };
-    }
-
-    return nodeData.items.map((n: any) => {
-      const top = topMap[n.metadata.name];
-      const conditions = n.status.conditions || [];
-      const ready = conditions.find((c: any) => c.type === "Ready")?.status === "True";
-      return {
-        name: n.metadata.name,
-        status: ready ? "Ready" : "NotReady",
-        roles: Object.keys(n.metadata.labels || {})
-          .filter((l) => l.startsWith("node-role.kubernetes.io/"))
-          .map((l) => l.split("/")[1]),
-        cpu: top ? top.cpu : null,
-        memory: top ? top.memory : null,
-        allocatable: {
-          cpu: parseCpu(n.status.allocatable?.cpu || "0"),
-          memory: parseMem(n.status.allocatable?.memory || "0"),
-          pods: parseInt(n.status.allocatable?.pods || "0"),
-        },
-        capacity: {
-          cpu: parseCpu(n.status.capacity?.cpu || "0"),
-          memory: parseMem(n.status.capacity?.memory || "0"),
-        },
-        age: n.metadata.creationTimestamp,
-        version: n.status.nodeInfo?.kubeletVersion,
-        os: n.status.nodeInfo?.osImage,
-        arch: n.status.nodeInfo?.architecture,
-        containerRuntime: n.status.nodeInfo?.containerRuntimeVersion,
-        conditions: conditions
-          .filter((c: any) => {
-            if (["MemoryPressure", "DiskPressure", "PIDPressure", "NetworkUnavailable"].includes(c.type)) return c.status === "True";
-            return false;
-          })
-          .map((c: any) => c.type),
-      };
-    });
+  async podsByLabel(namespace: string, label: string): Promise<string[]> {
+    return ((await k8sRead(`/api/v1/namespaces/${encodeURIComponent(namespace)}/pods?labelSelector=${encodeURIComponent(label)}`)).items || []).map((p: any) => p.metadata.name);
   },
 
   patchNodeStatus(name: string, status: any) {
-    return k8sWrite("PATCH", `/api/v1/nodes/${encodeURIComponent(name)}/status`, { status });
+    return k8sWrite("PATCH", `${objectPath(KINDS.node, "", name)}/status`, { status });
   },
 
   async events(limit = 50) {
@@ -241,139 +143,76 @@ export const k8s = {
       }));
   },
 
-  certificates() {
-    return list("/apis/cert-manager.io/v1/certificates", (c: any) => ({
-      name: c.metadata.name,
-      namespace: c.metadata.namespace,
-      ready: c.status?.conditions?.find((x: any) => x.type === "Ready")?.status === "True",
-      notAfter: c.status?.notAfter,
-      renewalTime: c.status?.renewalTime,
-      dnsNames: c.spec?.dnsNames,
-    }));
+  async remove(kind: unknown, namespace: unknown, name: unknown, now: boolean) {
+    return k8sWrite("DELETE", objectPath(await resolve(kind), namespace, name), now ? { gracePeriodSeconds: 0 } : undefined);
   },
 
-  ingresses() {
-    return list("/apis/networking.k8s.io/v1/ingresses", (i: any) => ({
-      ...meta(i),
-      class: i.spec?.ingressClassName || i.metadata.annotations?.["kubernetes.io/ingress.class"] || "",
-      hosts: i.spec?.rules?.map((r: any) => r.host).filter(Boolean) || [],
-      routes:
-        i.spec?.rules?.flatMap((r: any) => (r.http?.paths || []).map((p: any) => ({ host: r.host, path: p.path || "/", service: p.backend?.service?.name, port: p.backend?.service?.port?.number }))) ||
-        [],
-      healthPath: i.metadata.annotations?.["lens.pyxis3.ai/health-path"] || "/",
-      address: i.status?.loadBalancer?.ingress?.[0]?.ip || "",
-      tls: !!i.spec?.tls?.length,
-    }));
+  restart(kind: unknown, namespace: unknown, name: unknown) {
+    return k8sWrite("PATCH", workload(kind, WORKLOADS, namespace, name), { spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": new Date().toISOString() } } } } });
   },
 
-  pvcs() {
-    return list("/api/v1/persistentvolumeclaims", (p: any) => ({
-      ...meta(p),
-      status: p.status.phase,
-      volume: p.spec.volumeName || "",
-      capacity: p.status.capacity?.storage || p.spec.resources?.requests?.storage || "?",
-      storageClass: p.spec.storageClassName,
-      accessModes: p.spec.accessModes,
-    }));
+  scale(kind: unknown, namespace: unknown, name: unknown, replicas: number) {
+    return k8sWrite("PATCH", `${workload(kind, ["deployment", "statefulset"], namespace, name)}/scale`, { spec: { replicas } });
   },
 
-  services() {
-    return list("/api/v1/services", (s: any) => ({
-      ...meta(s),
-      type: s.spec.type,
-      clusterIP: s.spec.clusterIP,
-      externalIP: s.status?.loadBalancer?.ingress?.[0]?.ip || s.spec.externalIPs?.[0] || "",
-      ports: (s.spec.ports || []).map((p: any) => `${p.port}${p.nodePort ? ":" + p.nodePort : ""}/${p.protocol}`).join(", "),
-    }));
-  },
-
-  deployments() {
-    return list("/apis/apps/v1/deployments", (d: any) => ({
-      ...meta(d),
-      replicas: d.spec.replicas,
-      ready: d.status.readyReplicas || 0,
-      upToDate: d.status.updatedReplicas || 0,
-      available: d.status.availableReplicas || 0,
-      image: d.spec.template.spec.containers?.[0]?.image || "",
-      conditions: (d.status.conditions || []).map((c: any) => ({ type: c.type, status: c.status })),
-    }));
-  },
-
-  statefulsets() {
-    return list("/apis/apps/v1/statefulsets", (s: any) => ({
-      ...meta(s),
-      replicas: s.spec.replicas,
-      ready: s.status.readyReplicas || 0,
-      image: s.spec.template.spec.containers?.[0]?.image || "",
-    }));
-  },
-
-  daemonsets() {
-    return list("/apis/apps/v1/daemonsets", (d: any) => ({
-      ...meta(d),
-      desired: d.status.desiredNumberScheduled || 0,
-      ready: d.status.numberReady || 0,
-      upToDate: d.status.updatedNumberScheduled || 0,
-      available: d.status.numberAvailable || 0,
-      image: d.spec.template.spec.containers?.[0]?.image || "",
-    }));
-  },
-
-  replicasets() {
-    return list("/apis/apps/v1/replicasets", (r: any) => ({
-      ...meta(r),
-      desired: r.spec.replicas ?? 0,
-      ready: r.status.readyReplicas || 0,
-      available: r.status.availableReplicas || 0,
-      owner: r.metadata.ownerReferences?.[0]?.name || "",
-    }));
-  },
-
-  cronjobs() {
-    return list("/apis/batch/v1/cronjobs", (c: any) => ({
-      ...meta(c),
-      schedule: c.spec.schedule,
-      suspend: c.spec.suspend ?? false,
-      active: c.status.active?.length || 0,
-      lastSchedule: c.status.lastScheduleTime,
-    }));
-  },
-
-  jobs() {
-    return list("/apis/batch/v1/jobs", (j: any) => ({
-      ...meta(j),
-      completions: `${j.status.succeeded || 0}/${j.spec.completions || 1}`,
-      duration: j.status.startTime && j.status.completionTime ? Math.round((new Date(j.status.completionTime).getTime() - new Date(j.status.startTime).getTime()) / 1000) : null,
-      status: j.status.conditions?.[0]?.type || (j.status.active ? "Running" : "Unknown"),
-    }));
-  },
-
-  configmaps() {
-    return list("/api/v1/configmaps", (c: any) => ({
-      ...meta(c),
-      keys: Object.keys(c.data || {}).length,
-    }));
-  },
-
-  secrets() {
-    return list("/api/v1/secrets", (s: any) => ({
-      ...meta(s),
-      type: s.type,
-      keys: Object.keys(s.data || {}).length,
-    }));
-  },
-
-  async deletePod(namespace: string, name: string) {
-    return k8sWrite("DELETE", `/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(name)}`);
-  },
-
-  async restartDeployment(namespace: string, name: string) {
-    return k8sWrite("PATCH", `/apis/apps/v1/namespaces/${encodeURIComponent(namespace)}/deployments/${encodeURIComponent(name)}`, {
-      spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": new Date().toISOString() } } } },
+  async trigger(namespace: unknown, name: unknown) {
+    const cronJob = await k8sRead(objectPath(KINDS.cronjob, namespace, name));
+    const job = `${cronJob.metadata.name.slice(0, 44)}-manual-${Math.floor(Date.now() / 1000)}`;
+    const res = await k8sWrite("POST", `/apis/batch/v1/namespaces/${encodeURIComponent(cronJob.metadata.namespace)}/jobs`, {
+      apiVersion: "batch/v1",
+      kind: "Job",
+      metadata: {
+        name: job,
+        annotations: { "cronjob.kubernetes.io/instantiate": "manual" },
+        ownerReferences: [{ apiVersion: "batch/v1", kind: "CronJob", name: cronJob.metadata.name, uid: cronJob.metadata.uid, controller: true }],
+      },
+      spec: cronJob.spec.jobTemplate.spec,
     });
+    return { ...res, job };
   },
 
-  async scaleDeployment(namespace: string, name: string, replicas: number) {
-    return k8sWrite("PATCH", `/apis/apps/v1/namespaces/${encodeURIComponent(namespace)}/deployments/${encodeURIComponent(name)}/scale`, { spec: { replicas } });
+  cordon(name: unknown, on: boolean) {
+    return k8sWrite("PATCH", objectPath(KINDS.node, "", name), { spec: { unschedulable: on } });
+  },
+
+  async drain(name: unknown) {
+    const cordoned = await this.cordon(name, true);
+    if (!cordoned.ok) return cordoned;
+    const movable = (await k8sRead(`/api/v1/pods?fieldSelector=${encodeURIComponent(`spec.nodeName=${name}`)}`)).items.filter(
+      (p: any) => p.metadata.ownerReferences?.[0]?.kind !== "DaemonSet" && !p.metadata.annotations?.["kubernetes.io/config.mirror"] && !["Succeeded", "Failed"].includes(p.status.phase),
+    );
+    const refused: string[] = [];
+    for (const p of movable) {
+      const { namespace, name: podName } = p.metadata;
+      const res = await k8sWrite("POST", `${pod(namespace, podName)}/eviction`, { apiVersion: "policy/v1", kind: "Eviction", metadata: { namespace, name: podName } });
+      if (!res.ok) refused.push(`${namespace}/${podName}: ${res.error}`);
+    }
+    return { ok: !refused.length, evicted: movable.length - refused.length, error: refused.join("; ") || undefined };
+  },
+
+  async forward(req: Request, type: string, namespace: string, name: string, port: string, rest: string) {
+    const headers = new Headers(req.headers);
+    for (const h of ["host", "cookie", "authorization", "x-api-secret", "x-lens-cluster", "connection", "content-length", "accept-encoding"]) headers.delete(h);
+    const res = await kube(`/api/v1/namespaces/${namespace}/${type}s/${name}:${port}/proxy${rest}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+    const answer = new Headers(res.headers);
+    for (const h of ["set-cookie", "content-encoding", "content-length"]) answer.delete(h);
+    answer.set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups");
+    return new Response(res.body, { status: res.status, headers: answer });
+  },
+
+  async usedBy(kind: string, namespace: string, name: string) {
+    return usedBy((await k8sRead(`/api/v1/namespaces/${encodeURIComponent(namespace)}/pods`)).items || [], kind, name);
+  },
+
+  async xray() {
+    const [pods, replicasets] = await Promise.all([raw("pod"), raw("replicaset")]);
+    return xray(pods, replicasets);
+  },
+
+  async scan() {
+    const [pods, deployments, statefulsets, daemonsets, services, ingresses, configmaps, secrets, pvcs, jobs, cronjobs] = await Promise.all(
+      ["pod", "deployment", "statefulset", "daemonset", "service", "ingress", "configmap", "secret", "pvc", "job", "cronjob"].map(raw),
+    );
+    return scan({ pods, deployments, statefulsets, daemonsets, services, ingresses, configmaps, secrets, pvcs, jobs, cronjobs });
   },
 };

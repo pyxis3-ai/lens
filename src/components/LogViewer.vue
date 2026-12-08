@@ -3,18 +3,28 @@ import { ref, computed, watch, nextTick, onUnmounted } from "vue";
 import { logLineColor } from "../lib/formatters";
 import { getJson } from "../lib/ws";
 
-const props = defineProps<{ namespace: string; pod: string }>();
+const props = defineProps<{ namespace: string; pod: string; containers: string[] }>();
+const container = ref("");
+const previous = ref(false);
+const timestamps = ref(false);
+const wrap = ref(true);
+const full = ref(false);
+const autoScroll = ref(true);
+const options = { "previous run": previous, timestamps, wrap, "full screen": full, "auto-scroll": autoScroll };
+const source = computed(
+  () =>
+    `/api/logs?namespace=${encodeURIComponent(props.namespace)}&pod=${encodeURIComponent(props.pod)}&tail=300&container=${encodeURIComponent(container.value)}${previous.value ? "&previous=1" : ""}${timestamps.value ? "&timestamps=1" : ""}`,
+);
 const lines = ref<string[]>([]);
 const loading = ref(true);
 const error = ref("");
-const autoScroll = ref(true);
 const searchQuery = ref("");
 const logEl = ref<HTMLElement | null>(null);
 let interval: ReturnType<typeof setInterval> | null = null;
 
 async function fetchLogs() {
   try {
-    lines.value = (await getJson(`/api/logs?namespace=${encodeURIComponent(props.namespace)}&pod=${encodeURIComponent(props.pod)}&tail=300`)).lines;
+    lines.value = (await getJson(source.value)).lines;
     error.value = "";
   } catch (e) {
     error.value = (e as Error).message;
@@ -65,9 +75,16 @@ function highlightLine(line: string): string {
 watch(
   () => `${props.namespace}/${props.pod}`,
   () => {
+    container.value = "";
+    previous.value = false;
+    searchQuery.value = "";
+  },
+);
+watch(
+  source,
+  () => {
     loading.value = true;
     lines.value = [];
-    searchQuery.value = "";
     stopPolling();
     startPolling();
   },
@@ -78,20 +95,27 @@ onUnmounted(stopPolling);
 </script>
 
 <template>
-  <div>
-    <div class="strip gap-2 px-3 py-1 text-xs text-zinc-500 border-b border-zinc-800/50">
+  <div :class="full && 'fixed inset-0 z-40 overflow-auto bg-zinc-950'">
+    <div class="strip gap-2 px-3 py-1 text-xs text-zinc-500 border-b border-zinc-800/50" :class="full && 'sticky top-0 bg-zinc-950'">
       <span>logs</span>
+      <select v-if="containers.length > 1" v-model="container" class="field" title="Container" @click.stop>
+        <option value="">every container</option>
+        <option v-for="c in containers" :key="c" :value="c">{{ c }}</option>
+      </select>
       <span class="text-zinc-600">{{ searchQuery ? `${filteredLines.length}/` : "" }}{{ lines.length }}</span>
       <input v-model="searchQuery" placeholder="grep..." class="bg-transparent border-b border-zinc-700 text-xs px-1 py-0 text-zinc-300 outline-none w-24 sm:w-32" />
-      <label class="ml-auto flex items-center gap-1 cursor-pointer shrink-0">
-        <input type="checkbox" v-model="autoScroll" class="accent-emerald-500" />
-        <span>auto-scroll</span>
+      <label v-for="(option, label) in options" :key="label" class="first-of-type:ml-auto flex items-center gap-1 cursor-pointer shrink-0">
+        <input v-model="option.value" type="checkbox" class="accent-emerald-500" />
+        <span>{{ label }}</span>
       </label>
     </div>
     <div v-if="error" class="px-3 py-1 text-xs text-red-400">Could not load the logs: {{ error }}</div>
     <div v-if="loading" class="p-4 text-zinc-600 text-xs animate-pulse">loading...</div>
     <div v-else ref="logEl" class="p-2 bg-zinc-950">
-      <pre class="text-xs leading-relaxed whitespace-pre-wrap"><template v-for="(line, i) in filteredLines" :key="i"><span :class="logLineColor(line)" v-html="highlightLine(line)"></span>
+      <pre
+        class="text-xs leading-relaxed"
+        :class="wrap ? 'whitespace-pre-wrap' : 'whitespace-pre overflow-x-auto'"
+      ><template v-for="(line, i) in filteredLines" :key="i"><span :class="logLineColor(line)" v-html="highlightLine(line)"></span>
 </template></pre>
       <div v-if="searchQuery && filteredLines.length === 0" class="text-zinc-600 mt-2">no matches for "{{ searchQuery }}"</div>
     </div>

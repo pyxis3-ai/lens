@@ -1,185 +1,96 @@
 <script setup lang="ts">
-import { RefreshCw, ArrowUpDown, RotateCw, Keyboard } from "@lucide/vue";
-import { ref, computed } from "vue";
+import { RefreshCw, ArrowUpDown, RotateCw, Keyboard, Undo2, Play, Ban, ArrowDownToLine, ExternalLink, List, TriangleAlert } from "@lucide/vue";
+import { ref, computed, watch } from "vue";
 import {
   pods,
-  deployments,
-  statefulsets,
-  pvcs,
-  ingresses,
-  k8sServices,
-  daemonsets,
-  replicasets,
-  cronjobs,
-  jobs,
-  configmaps,
-  secrets,
+  lists,
+  loadKind,
   loadResources,
   shown,
   namespaceFilter,
   searchFilter,
+  faultsOnly,
+  activeTab,
+  clusters,
+  clusterName,
+  setCluster,
   llmEndpoints,
   postJson,
-  RESOURCE_NAMES,
+  restartAll,
+  actOn,
+  LIST_NAMES,
 } from "../lib/ws";
-import { act, approve, ask, notify } from "../lib/ui";
-import { timeAgo } from "../lib/formatters";
-import type { ResourceCol } from "../lib/types";
+import { act, ask, notify } from "../lib/ui";
+import { KIND_TABS, POD_FAULT, customTab } from "../lib/kinds";
 import PodsPanel from "./PodsPanel.vue";
 import LLMPanel from "./LLMPanel.vue";
 import ResourceTable from "./ResourceTable.vue";
+import XrayPanel from "./XrayPanel.vue";
+import ScanPanel from "./ScanPanel.vue";
 import Failed from "./Failed.vue";
 
-type ResourceType = "llm" | "pods" | "deploy" | "sts" | "ds" | "rs" | "svc" | "cm" | "sec" | "pvc" | "ing" | "cj" | "job";
-const active = ref<ResourceType>("pods");
+const FIXED_TABS = ["llm", "pods", ...KIND_TABS.map((t) => t.tab), "xray", "scan"];
+const RESTARTABLE = ["deployment", "statefulset", "daemonset"];
+const SCALABLE = ["deployment", "statefulset"];
 
-async function scale(ns: string, name: string) {
-  const answer = await ask(`Scale ${ns}/${name} to how many replicas?`);
+const open = computed(() => KIND_TABS.find((t) => t.tab === activeTab.value) ?? (FIXED_TABS.includes(activeTab.value) ? null : customTab(activeTab.value)));
+const tabs = computed(() => (FIXED_TABS.includes(activeTab.value) ? FIXED_TABS : [...FIXED_TABS, activeTab.value]));
+const rowsOf = (t: { kind: string; fault?: (row: any) => boolean }) => shown(lists[t.kind] ?? [], t.fault);
+const shownPods = computed(() => shown(pods.value, POD_FAULT));
+watch(open, (t) => t && loadKind(t.kind), { immediate: true });
+
+function count(tab: string) {
+  if (tab === "llm") return llmEndpoints.value.length;
+  if (tab === "pods") return shownPods.value.length;
+  const t = KIND_TABS.find((k) => k.tab === tab);
+  return t && lists[t.kind] ? rowsOf(t).length : "";
+}
+
+async function scale(kind: string, row: any) {
+  const answer = await ask(`Scale ${row.namespace}/${row.name} to how many replicas?`);
   if (answer === null) return;
   const replicas = Number(answer);
   if (answer.trim() === "" || !Number.isInteger(replicas) || replicas < 0) return notify(`"${answer}" is not a number of replicas`);
-  if (await act(`Scaling ${ns}/${name} to ${replicas}`, () => postJson("/api/deployment/scale", { namespace: ns, name, replicas }))) setTimeout(loadResources, 2000);
+  if (await act(`Scaling ${row.namespace}/${row.name} to ${replicas}`, () => postJson("/api/workload/scale", { kind, namespace: row.namespace, name: row.name, replicas })))
+    setTimeout(() => loadKind(kind), 2000);
 }
 
-async function restart(ns: string, name: string) {
-  if (await approve(`Restart ${ns}/${name}?`)) await act(`Restarting ${ns}/${name}`, () => postJson("/api/deployment/restart", { namespace: ns, name }));
+async function forward(row: any) {
+  if (!row.forwardable.length) return notify(`${row.name} has no TCP port`);
+  const port = row.forwardable.length === 1 ? String(row.forwardable[0]) : await ask(`Open which port of ${row.name}: ${row.forwardable.join(", ")}?`);
+  if (port) window.open(`/forward/${clusterName.value}/service/${row.namespace}/${row.name}/${Number(port)}/`, "_blank", "noopener");
 }
 
-const filtered = computed(() => ({
-  pods: shown(pods.value),
-  deploy: shown(deployments.value),
-  sts: shown(statefulsets.value),
-  ds: shown(daemonsets.value),
-  rs: shown(replicasets.value),
-  svc: shown(k8sServices.value),
-  cm: shown(configmaps.value),
-  sec: shown(secrets.value),
-  pvc: shown(pvcs.value),
-  ing: shown(ingresses.value),
-  cj: shown(cronjobs.value),
-  job: shown(jobs.value),
-}));
-
-const ns: ResourceCol = { h: "NS", cls: "text-zinc-500", val: (r) => r.namespace };
-const nm: ResourceCol = { h: "NAME", cls: "text-zinc-300", val: (r) => r.name };
-const ready: ResourceCol = {
-  h: "READY",
-  r: true,
-  cls: (r) => (!r.replicas ? "text-zinc-600" : r.ready === r.replicas ? "text-emerald-400" : "text-amber-400"),
-  val: (r) => `${r.ready}/${r.replicas}`,
-};
-const age: ResourceCol = { h: "AGE", r: true, cls: "text-zinc-600", val: (r) => timeAgo(r.age) };
-const img: ResourceCol = { h: "IMAGE", cls: "text-zinc-600 max-w-48 truncate", val: (r) => r.image };
-
-const cols: Record<string, ResourceCol[]> = {
-  deploy: [ns, nm, ready, { h: "UP-TO-DATE", r: true, val: (r) => r.upToDate }, { h: "AVAILABLE", r: true, val: (r) => r.available }, age, img],
-  sts: [ns, nm, ready, age, img],
-  ds: [
-    ns,
-    nm,
-    { h: "DESIRED", r: true, val: (r) => r.desired },
-    { h: "READY", r: true, cls: (r) => (r.ready === r.desired ? "text-emerald-400" : "text-amber-400"), val: (r) => r.ready },
-    { h: "UP-TO-DATE", r: true, val: (r) => r.upToDate },
-    { h: "AVAILABLE", r: true, val: (r) => r.available },
-    age,
-    img,
-  ],
-  rs: [
-    ns,
-    nm,
-    { h: "DESIRED", r: true, val: (r) => r.desired },
-    { h: "READY", r: true, cls: (r) => (r.ready === r.desired ? "text-emerald-400" : "text-amber-400"), val: (r) => r.ready },
-    { h: "AVAILABLE", r: true, val: (r) => r.available },
-    { h: "OWNER", cls: "text-zinc-600", val: (r) => r.owner },
-    age,
-  ],
-  svc: [
-    ns,
-    nm,
-    { h: "TYPE", val: (r) => r.type },
-    { h: "CLUSTER-IP", cls: "text-zinc-500", val: (r) => r.clusterIP },
-    { h: "EXTERNAL-IP", cls: "text-zinc-500", val: (r) => r.externalIP || "-" },
-    { h: "PORT(S)", cls: "text-zinc-400 max-w-48 truncate", val: (r) => r.ports },
-    age,
-  ],
-  cm: [ns, nm, { h: "KEYS", r: true, val: (r) => r.keys }, age],
-  sec: [ns, nm, { h: "TYPE", cls: "text-zinc-500", val: (r) => r.type }, { h: "KEYS", r: true, val: (r) => r.keys }, age],
-  pvc: [
-    ns,
-    nm,
-    { h: "STATUS", cls: (r) => (r.status === "Bound" ? "text-emerald-400" : "text-amber-400"), val: (r) => r.status },
-    { h: "VOLUME", cls: "text-zinc-600 max-w-32 truncate", val: (r) => r.volume },
-    { h: "CAPACITY", r: true, val: (r) => r.capacity },
-    { h: "ACCESS", cls: "text-zinc-600", val: (r) => r.accessModes?.join(", ") },
-    { h: "CLASS", cls: "text-zinc-600", val: (r) => r.storageClass },
-    age,
-  ],
-  ing: [
-    ns,
-    nm,
-    { h: "CLASS", cls: "text-zinc-500", val: (r) => r.class },
-    { h: "HOSTS", cls: "text-zinc-400 max-w-48 truncate", val: (r) => r.hosts.join(", ") },
-    { h: "ADDRESS", cls: "text-zinc-500", val: (r) => r.address || "-" },
-    { h: "TLS", cls: (r) => (r.tls ? "text-emerald-400" : "text-zinc-600"), val: (r) => (r.tls ? "🔒" : "-") },
-    age,
-  ],
-  cj: [
-    ns,
-    nm,
-    { h: "SCHEDULE", val: (r) => r.schedule },
-    { h: "SUSPEND", cls: (r) => (r.suspend ? "text-amber-400" : "text-zinc-600"), val: (r) => r.suspend },
-    { h: "ACTIVE", r: true, val: (r) => r.active },
-    { h: "LAST", r: true, cls: "text-zinc-600", val: (r) => (r.lastSchedule ? timeAgo(r.lastSchedule) : "-") },
-    age,
-  ],
-  job: [
-    ns,
-    nm,
-    { h: "COMPLETIONS", r: true, val: (r) => r.completions },
-    { h: "STATUS", cls: (r) => (r.status === "Complete" ? "text-emerald-400" : r.status === "Failed" ? "text-red-400" : "text-amber-400"), val: (r) => r.status },
-    { h: "DURATION", r: true, cls: "text-zinc-600", val: (r) => (r.duration !== null ? r.duration + "s" : "-") },
-    age,
-  ],
-};
-
-const kinds: Record<string, string> = {
-  deploy: "deployment",
-  sts: "statefulset",
-  ds: "daemonset",
-  svc: "service",
-  cm: "configmap",
-  sec: "secret",
-  pvc: "pvc",
-  ing: "ingress",
-  cj: "cronjob",
-  job: "job",
-};
+const rollback = (row: any) => actOn(`Roll the deployment ${row.owner} back to revision ${row.revision}, kept in`, "Rolling back to", "/api/replicaset/rollback", "replicaset", row);
+const trigger = (row: any) => actOn("Start a run now of", "Starting a run of", "/api/cronjob/trigger", "cronjob", row);
+const cordon = (row: any, on: boolean) => actOn(on ? "Stop new pods from landing on" : "Let pods land again on", on ? "Cordoning" : "Uncordoning", "/api/node/cordon", "node", row, { on });
+const drain = (row: any) => actOn("Cordon and evict every pod that can move (on a single server they wait until it is uncordoned) from", "Draining", "/api/node/drain", "node", row);
 
 function cycleTab(dir: number) {
-  const idx = RESOURCE_TYPES.indexOf(active.value);
-  active.value = RESOURCE_TYPES[(idx + dir + RESOURCE_TYPES.length) % RESOURCE_TYPES.length];
+  const idx = tabs.value.indexOf(activeTab.value);
+  activeTab.value = tabs.value[(idx + dir + tabs.value.length) % tabs.value.length];
 }
-const RESOURCE_TYPES: ResourceType[] = ["llm", "pods", "deploy", "sts", "ds", "rs", "svc", "cm", "sec", "pvc", "ing", "cj", "job"];
 
 const searchEl = ref<HTMLInputElement | null>(null);
 const allNamespaces = computed(() => [...new Set(pods.value.map((p) => p.namespace))].sort());
-const podIssues = computed(() => filtered.value.pods.filter((p) => p.status !== "Succeeded" && (p.status !== "Running" || !p.ready || p.restarts > 0)).length);
+const podIssues = computed(() => shown(pods.value).filter((p) => POD_FAULT(p) || (p.status !== "Succeeded" && p.restarts > 0)).length);
 
 defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
-
-const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (filtered.value as any)[t].length);
 </script>
 
 <template>
   <div>
     <div class="flex flex-col sm:flex-row sm:items-center gap-1 mb-2">
       <div class="strip gap-1 sm:flex-1 min-w-0">
-        <button v-for="t in RESOURCE_TYPES" :key="t" @click="active = t" :class="{ 'tab-on': active === t }" class="tab">
+        <button v-for="t in tabs" :key="t" @click="activeTab = t" :class="{ 'tab-on': activeTab === t }" class="tab">
           {{ t }}<span class="tab-count">{{ count(t) }}</span
           ><span v-if="t === 'pods' && podIssues" class="text-amber-300 ml-0.5" title="Pods that are not ready or have restarted">{{ podIssues }}</span>
         </button>
       </div>
       <div class="flex items-center gap-1">
+        <select v-if="clusters.length > 1" :value="clusterName" class="field max-w-28" title="Cluster" @change="setCluster(($event.target as HTMLSelectElement).value)">
+          <option v-for="c in clusters" :key="c" :value="c">{{ c }}</option>
+        </select>
         <select v-model="namespaceFilter" class="field max-w-28" title="Namespace">
           <option value="">all ns</option>
           <option v-for="ns in allNamespaces" :key="ns" :value="ns">{{ ns }}</option>
@@ -188,33 +99,50 @@ const count = (t: ResourceType) => (t === "llm" ? llmEndpoints.value.length : (f
           ref="searchEl"
           v-model="searchFilter"
           type="search"
-          placeholder="Search name or namespace"
-          title="Filters every list (⌘K or /)"
-          class="field placeholder-zinc-600 flex-1 min-w-0 sm:flex-none sm:w-56"
+          placeholder="Search, !not, -l label=x, -f fuzzy"
+          title="Filters every list (⌘K or /). Plain text is a pattern on name and namespace · !text keeps what does not match · -l app=web,tier!=db filters by labels · -f text finds the letters in order"
+          class="field placeholder:text-zinc-600 flex-1 min-w-0 sm:flex-none sm:w-56"
           @keydown.escape="searchEl?.blur()"
         />
+        <button class="tab" :class="{ 'tab-on': faultsOnly }" title="Show only what is not healthy" @click="faultsOnly = !faultsOnly"><TriangleAlert :size="13" /></button>
         <span
           class="text-zinc-600"
-          title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs, shell and describe · e shell · d describe · x containers · r refresh · ` bottom panel"
+          title="⌘K or / search · [ ] previous / next kind · j k move in pods · Enter open logs, shell and describe · e shell · d describe · space select · c copy name · n copy namespace · x containers · r refresh · ` bottom panel"
           ><Keyboard :size="14"
         /></span>
         <button @click="loadResources" class="icon-btn" title="Refresh"><RefreshCw :size="13" /></button>
       </div>
     </div>
 
-    <Failed :of="RESOURCE_NAMES" />
-    <LLMPanel v-if="active === 'llm'" />
-
-    <PodsPanel v-else-if="active === 'pods'" :pods="filtered.pods" />
-
-    <ResourceTable v-else-if="active === 'deploy'" :rows="filtered.deploy" :cols="cols.deploy" :kind="kinds.deploy">
+    <Failed :of="['clusters', ...LIST_NAMES, ...(open && !LIST_NAMES.includes(open.what) ? [open.what] : [])]" />
+    <LLMPanel v-if="activeTab === 'llm'" />
+    <PodsPanel v-else-if="activeTab === 'pods'" :pods="shownPods" />
+    <XrayPanel v-else-if="activeTab === 'xray'" />
+    <ScanPanel v-else-if="activeTab === 'scan'" />
+    <ResourceTable v-else-if="open" :key="open.tab" :rows="rowsOf(open)" :cols="open.cols" :kind="open.kind" :read-only="open.readOnly">
+      <template #bulk="{ rows }">
+        <button v-if="RESTARTABLE.includes(open.kind)" class="tab hover:text-amber-400" @click="restartAll(open.kind, rows)"><RotateCw :size="12" /> restart</button>
+      </template>
       <template #actions="{ row }">
-        <button @click="scale(row.namespace, row.name)" class="text-zinc-600 hover:text-blue-400 mr-1" title="Scale"><ArrowUpDown :size="12" /></button>
-        <button @click="restart(row.namespace, row.name)" class="text-zinc-600 hover:text-amber-400" title="Restart"><RotateCw :size="12" /></button>
+        <button v-if="SCALABLE.includes(open.kind)" class="text-zinc-600 hover:text-blue-400 mr-1" title="Scale" @click="scale(open.kind, row)"><ArrowUpDown :size="12" /></button>
+        <button v-if="RESTARTABLE.includes(open.kind)" class="text-zinc-600 hover:text-amber-400" title="Restart" @click="restartAll(open.kind, [row])"><RotateCw :size="12" /></button>
+        <button v-if="open.kind === 'replicaset' && row.owner" class="text-zinc-600 hover:text-amber-400" title="Roll its deployment back to this version" @click="rollback(row)">
+          <Undo2 :size="12" />
+        </button>
+        <button v-if="open.kind === 'cronjob'" class="text-zinc-600 hover:text-emerald-400" title="Start a run now" @click="trigger(row)"><Play :size="12" /></button>
+        <button v-if="open.kind === 'service'" class="text-zinc-600 hover:text-blue-400" title="Open one of its ports in the browser" @click="forward(row)"><ExternalLink :size="12" /></button>
+        <button v-if="open.kind === 'crd'" class="text-zinc-600 hover:text-blue-400" title="List its objects" @click="activeTab = row.name"><List :size="12" /></button>
+        <template v-if="open.kind === 'node'">
+          <button
+            class="text-zinc-600 hover:text-amber-400 mr-1"
+            :title="row.unschedulable ? 'Uncordon: let pods land here again' : 'Cordon: stop new pods from landing here'"
+            @click="cordon(row, !row.unschedulable)"
+          >
+            <Ban :size="12" />
+          </button>
+          <button class="text-zinc-600 hover:text-red-400" title="Drain: cordon and evict its pods" @click="drain(row)"><ArrowDownToLine :size="12" /></button>
+        </template>
       </template>
     </ResourceTable>
-
-    <ResourceTable v-else-if="active === 'rs'" :rows="filtered.rs" :cols="cols.rs" />
-    <ResourceTable v-else :rows="(filtered as any)[active]" :cols="cols[active]" :kind="kinds[active]" />
   </div>
 </template>

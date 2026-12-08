@@ -1,5 +1,4 @@
-import { k8sGetToken } from "./k8s";
-import { config } from "./config";
+import { cluster, k8sRead, kubeOptions } from "./kube";
 const sessions = new Map<any, WebSocket>();
 const encoder = new TextEncoder();
 
@@ -10,21 +9,16 @@ const CH_STDIN = 0,
 
 export async function startExec(clientWs: any) {
   const { namespace, pod, container, command, label } = clientWs.data;
-  const token = await k8sGetToken();
-  if (!token) {
-    clientWs.send("\r\n[exec] No service account token available\r\n");
-    clientWs.close();
-    return;
-  }
-
-  const params =
-    [...(container ? [["container", container]] : []), ...command.map((c: string) => ["command", c])].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&") + "&stdin=1&stdout=1&stderr=1&tty=1";
-  const url = `${config.k8sWs}/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(pod)}/exec?${params}`;
+  const path = `/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(pod)}`;
 
   try {
+    const tty = command || (await k8sRead(path)).spec.containers.find((c: any) => c.name === container)?.tty;
+    const params = [...(container ? [["container", container]] : []), ...(command ?? []).map((c: string) => ["command", c]), ["stdin", 1], ["stdout", 1], ["stderr", 1], ["tty", tty ? 1 : 0]];
+    const url = `${cluster().ws}${path}/${command ? "exec" : "attach"}?${params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}`;
     const wsUrl = `${url}&protocols=v4.channel.k8s.io`;
 
-    const k8sWs = new WebSocket(wsUrl, { headers: { Authorization: `Bearer ${token}`, "Sec-WebSocket-Protocol": "v4.channel.k8s.io" }, tls: { rejectUnauthorized: false } } as any);
+    const options = await kubeOptions({ headers: { "Sec-WebSocket-Protocol": "v4.channel.k8s.io" } });
+    const k8sWs = new WebSocket(wsUrl, { ...options, headers: Object.fromEntries(options.headers) } as any);
 
     k8sWs.binaryType = "arraybuffer";
 

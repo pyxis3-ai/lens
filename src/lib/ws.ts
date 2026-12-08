@@ -1,5 +1,7 @@
-import { computed, reactive, ref, type Ref } from "vue";
-import { act, load } from "./ui";
+import { computed, reactive, ref, toRef, type Ref } from "vue";
+import { act, approve, load, notify } from "./ui";
+import { exactly, matcher, type Row } from "./filter";
+import { KIND_TABS, tabOf } from "./kinds";
 import type { SystemMetrics, Pod, SecuritySummary, ServiceHealth, NginxStats, Alert, NginxAttack, K8sEvent, Certificate, Node, AlertThresholds, LLMEndpoint, DiskReport, Geo, Machine } from "./types";
 
 export const system = ref<SystemMetrics | null>(null);
@@ -13,18 +15,14 @@ export const connected = ref(false);
 export const attacks = ref<NginxAttack[]>([]);
 export const attackStats = ref<{ last1h: number; last24h: number; topIPs: { ip: string; c: number }[]; topPaths: { uri: string; c: number }[] } | null>(null);
 export const events = ref<K8sEvent[]>([]);
-export const certificates = ref<Certificate[]>([]);
-export const deployments = ref<any[]>([]);
-export const statefulsets = ref<any[]>([]);
-export const pvcs = ref<any[]>([]);
-export const ingresses = ref<any[]>([]);
-export const k8sServices = ref<any[]>([]);
-export const daemonsets = ref<any[]>([]);
-export const replicasets = ref<any[]>([]);
-export const cronjobs = ref<any[]>([]);
-export const jobs = ref<any[]>([]);
-export const configmaps = ref<any[]>([]);
-export const secrets = ref<any[]>([]);
+export const lists = reactive<Record<string, any[]>>({});
+export const nodes = computed<Node[]>(() => lists.node ?? []);
+export const certificates = computed<Certificate[]>(() => lists.certificate ?? []);
+export const clusters = ref<string[]>([]);
+export const cluster = ref(localStorage.getItem("lens-cluster") || "");
+export const clusterName = computed(() => cluster.value || clusters.value[0] || "");
+export const activeTab = ref("pods");
+export const faultsOnly = ref(false);
 export const sshAttacks = ref<{
   total: number;
   invalidUsers: number;
@@ -54,11 +52,18 @@ export function locate(ip: string) {
     });
   unlocated.push(ip);
 }
-export function shown<T extends { namespace: string; name: string }>(items: T[]): T[] {
-  const q = searchFilter.value.trim().toLowerCase();
-  return items.filter((i) => (!namespaceFilter.value || i.namespace === namespaceFilter.value) && (!q || i.name.includes(q) || i.namespace.includes(q)));
+export function shown<T extends Row>(items: T[], fault?: (row: T) => boolean): T[] {
+  const match = matcher(searchFilter.value);
+  return items.filter((i) => (!namespaceFilter.value || !i.namespace || i.namespace === namespaceFilter.value) && match(i) && (!faultsOnly.value || !!fault?.(i)));
 }
-export const nodes = ref<Node[]>([]);
+export function goTo(kind: string, namespace: string, name: string) {
+  const tab = tabOf(kind);
+  if (!tab) return notify(`Lens has no list of ${kind}s`);
+  activeTab.value = tab;
+  faultsOnly.value = false;
+  namespaceFilter.value = namespace;
+  searchFilter.value = exactly(name);
+}
 export const alertThresholds = ref<AlertThresholds>({});
 export const llmEndpoints = ref<LLMEndpoint[]>([]);
 export const llmLoading = ref(false);
@@ -68,11 +73,12 @@ let ws: WebSocket | null = null;
 export function connect() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  const socket = (ws = new WebSocket(`${proto}//${location.host}/ws?cluster=${encodeURIComponent(cluster.value)}`));
   ws.onopen = () => {
     connected.value = true;
   };
   ws.onclose = () => {
+    if (ws !== socket) return;
     connected.value = false;
     setTimeout(connect, 2000);
   };
@@ -89,7 +95,7 @@ export function connect() {
 }
 
 async function request(url: string, init?: RequestInit) {
-  const res = await fetch(url, init).catch(() => {
+  const res = await fetch(url, { ...init, headers: { ...init?.headers, ...(cluster.value && { "x-lens-cluster": cluster.value }) } }).catch(() => {
     throw new Error("Lens is unreachable");
   });
   const body = await res.json().catch(() => null);
@@ -113,30 +119,50 @@ export const loadAttacks = () =>
     attackStats.value = sRes;
   });
 
-export const loadEvents = () =>
-  load("events and certificates", async () => {
-    [events.value, certificates.value] = await Promise.all([getJson("/api/events?limit=200"), getJson("/api/certificates")]);
-  });
+const whatOf = (kind: string) => KIND_TABS.find((t) => t.kind === kind)?.what ?? kind;
+export const loadKind = (kind: string) => loadInto(toRef(lists, kind), `/api/list?kind=${encodeURIComponent(kind)}`, whatOf(kind));
+export const LIST_NAMES = KIND_TABS.map((t) => t.what);
 
-const RESOURCE_SOURCES: [Ref<any[]>, string][] = [
-  [deployments, "deployments"],
-  [statefulsets, "statefulsets"],
-  [pvcs, "pvcs"],
-  [ingresses, "ingresses"],
-  [nodes, "nodes"],
-  [k8sServices, "services"],
-  [daemonsets, "daemonsets"],
-  [replicasets, "replicasets"],
-  [cronjobs, "cronjobs"],
-  [jobs, "jobs"],
-  [configmaps, "configmaps"],
-  [secrets, "secrets"],
-];
-export const RESOURCE_NAMES = RESOURCE_SOURCES.map(([, name]) => name);
+export const loadEvents = () => Promise.all([loadInto(events, "/api/events?limit=200", "events"), loadKind("certificate")]);
 
 export function loadResources() {
-  return Promise.all(RESOURCE_SOURCES.map(([target, name]) => loadInto(target, `/api/${name}`, name)));
+  const open = KIND_TABS.find((t) => t.tab === activeTab.value)?.kind ?? (activeTab.value.includes(".") ? activeTab.value : null);
+  return Promise.all([...new Set([...KIND_TABS.filter((t) => t.eager).map((t) => t.kind), ...(open ? [open] : [])])].map(loadKind));
 }
+
+export async function setCluster(name: string) {
+  cluster.value = name === clusters.value[0] ? "" : name;
+  localStorage.setItem("lens-cluster", cluster.value);
+  for (const kind of Object.keys(lists)) delete lists[kind];
+  pods.value = [];
+  ws?.close();
+  connect();
+  await loadResources();
+}
+export const loadClusters = () =>
+  load("clusters", async () => {
+    clusters.value = await getJson("/api/clusters");
+    if (cluster.value && !clusters.value.includes(cluster.value)) await setCluster("");
+  });
+
+const rowName = (row: Row) => (row.namespace ? `${row.namespace}/${row.name}` : row.name);
+export async function each(question: string, doing: string, rows: Row[], run: (row: Row) => Promise<unknown>) {
+  const names = rows.map(rowName);
+  const several = names.length > 1;
+  if (!names.length || !(await approve(`${question} ${several ? `these ${names.length}` : names[0]}?`, several ? names.join("\n") : ""))) return false;
+  return act(`${doing} ${several ? `${names.length} objects` : names[0]}`, async () => {
+    for (const row of rows) await run(row);
+  });
+}
+const post =
+  (url: string, kind: string, extra: object = {}) =>
+  (row: Row) =>
+    postJson(url, { kind, namespace: row.namespace, name: row.name, ...extra });
+const reload = async (kind: string, done: boolean) => (done && kind !== "pod" && (await loadKind(kind)), done);
+export const removeAll = async (kind: string, rows: Row[]) => reload(kind, await each("Delete", "Deleting", rows, post("/api/resource/delete", kind)));
+export const killAll = (rows: Row[]) => each("Kill now, without waiting for a clean stop,", "Killing", rows, post("/api/resource/delete", "pod", { now: true }));
+export const restartAll = (kind: string, rows: Row[]) => each("Restart", "Restarting", rows, post("/api/workload/restart", kind));
+export const actOn = async (question: string, doing: string, url: string, kind: string, row: Row, extra: object = {}) => reload(kind, await each(question, doing, [row], post(url, kind, extra)));
 
 export async function loadLLM(force = false) {
   llmLoading.value = true;

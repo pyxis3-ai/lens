@@ -103,8 +103,8 @@ export const store = {
 
   restartBaselines: () => new Map((db.query("SELECT container, count FROM restart_baselines").all() as { container: string; count: number }[]).map((r) => [r.container, r.count])),
 
-  resetRestarts: db.transaction((counts: [string, number][]) => {
-    db.run("DELETE FROM restart_baselines");
+  resetRestarts: db.transaction((cluster: string, counts: [string, number][]) => {
+    db.run("DELETE FROM restart_baselines WHERE container LIKE ?", [`${cluster}/%`]);
     for (const row of counts) db.run("INSERT INTO restart_baselines (container, count) VALUES (?, ?)", row);
   }),
 
