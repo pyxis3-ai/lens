@@ -8,6 +8,7 @@ import { health } from "./health";
 import { nginx } from "./nginx";
 import { store } from "./db";
 import { machine } from "./host";
+import { k0sNews } from "./updates";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
 const WS_CLIENTS = new Set<any>();
@@ -183,6 +184,8 @@ async function checkCertExpiry() {
     const daysLeft = Math.floor((new Date(cert.notAfter).getTime() - Date.now()) / 86400_000);
     level(id, daysLeft < config.certCritDays, daysLeft < config.certWarnDays, `Cert ${cert.namespace}/${cert.name} expires in ${daysLeft}d`);
   }
+  const [news] = await k0sNews(await k8s.list("node"));
+  when("k0s-update", !!news, "warning", `${news?.node} ${news?.message}`);
   for (const id of activeAlerts.keys()) if (id.startsWith("cert-") && !certs.has(id.replace(/-(crit|warn)$/, ""))) resolve(id);
 }
 

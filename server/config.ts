@@ -25,6 +25,8 @@ export const config = {
   stealWindow: 600_000,
   tokenCacheTTL: 300_000,
   k8sTimeout: 15_000,
+  updateCheckInterval: 6 * 3600_000,
+  updateTimeout: 5000,
   hostTimeout: 60_000,
   diskTimeout: 1800_000,
   healthTimeout: 5000,

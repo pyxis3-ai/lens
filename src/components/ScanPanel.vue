@@ -22,7 +22,7 @@ import Heads from "./Heads";
 <template>
   <div class="text-xs">
     <div class="strip gap-1 mb-1 text-zinc-500">
-      <span class="mr-1">what is broken, risky or unused across the cluster</span>
+      <span class="mr-1">what is broken, risky, unused or out of date across the cluster and its server</span>
       <button v-for="(cls, level) in LEVELS" :key="level" class="tab" :class="{ 'tab-on': !hidden.has(level) }" @click="toggle(level)">
         <span :class="cls">{{ level }}</span><span class="tab-count">{{ count(level) }}</span>
       </button>

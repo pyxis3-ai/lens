@@ -34,6 +34,7 @@ export const usedBy = (pods: any[], kind: string, name: string): string[] => pod
 
 const id = (x: any) => `${x.metadata.namespace}/${x.metadata.name}`;
 const finished = (pod: any) => pod.status.phase === "Succeeded";
+export const built = (pod: any, container: string): string | undefined => pod.status.containerStatuses?.find((s: any) => s.name === container)?.imageID?.match(/@(sha256:[0-9a-f]{64})/)?.[1];
 const unready = (pod: any) => (pod.status.containerStatuses ?? []).filter((s: any) => !s.ready).map((s: any) => s.name);
 
 export function xray(pods: any[], replicasets: any[]): Branch[] {
@@ -72,8 +73,8 @@ type Lists = Record<"pods" | "deployments" | "statefulsets" | "daemonsets" | "se
 const LEVELS = ["error", "warning", "info"];
 const UNMOUNTED_SECRETS = ["helm.sh/release.v1", "kubernetes.io/service-account-token"];
 
-export function scan(d: Lists): Finding[] {
-  const out: Finding[] = [];
+export function scan(d: Lists, newest: Map<string, string | null | undefined>, also: Finding[]): Finding[] {
+  const out = [...also];
   const add = (level: Finding["level"], kind: string, x: any, message: string) => out.push({ level, kind, namespace: x.metadata.namespace ?? "", name: x.metadata.name, message });
   const used = new Set<string>();
 
@@ -91,6 +92,8 @@ export function scan(d: Lists): Finding[] {
       if (!c.resources?.limits?.memory) add("warning", "pod", pod, `container ${c.name} has no memory limit`);
       if (!c.image.includes("@") && (!tag || tag === "latest")) add("warning", "pod", pod, `container ${c.name} runs ${c.image}, a tag that moves`);
       if (!c.resources?.requests?.cpu && !c.resources?.requests?.memory) add("info", "pod", pod, `container ${c.name} requests no CPU or memory`);
+      if (newest.get(c.image) && built(pod, c.name) && built(pod, c.name) !== newest.get(c.image))
+        add("warning", "pod", pod, `container ${c.name} runs an older build of ${c.image} than its registry now has`);
       if (!c.readinessProbe) add("info", "pod", pod, `container ${c.name} has no readiness probe`);
       if (!c.livenessProbe) add("info", "pod", pod, `container ${c.name} has no liveness probe`);
     }

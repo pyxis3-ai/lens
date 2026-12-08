@@ -1,6 +1,7 @@
 import { k8sGet, k8sRead, k8sWrite, kube, parseCpu, parseMem, Refused } from "./kube";
 import { KINDS, listPath, meta, objectPath, resolve } from "./kinds";
-import { scan, usedBy, xray } from "./insight";
+import { built, scan, usedBy, xray } from "./insight";
+import { attention, newestBuilds } from "./updates";
 
 const raw = async (kind: string) => (await k8sRead(listPath(KINDS[kind]))).items || [];
 const pod = (namespace: string, name: string) => objectPath(KINDS.pod, namespace, name);
@@ -184,6 +185,7 @@ export const k8s = {
     const [pods, deployments, statefulsets, daemonsets, services, ingresses, configmaps, secrets, pvcs, jobs, cronjobs] = await Promise.all(
       ["pod", "deployment", "statefulset", "daemonset", "service", "ingress", "configmap", "secret", "pvc", "job", "cronjob"].map(raw),
     );
-    return scan({ pods, deployments, statefulsets, daemonsets, services, ingresses, configmaps, secrets, pvcs, jobs, cronjobs });
+    const pulled = pods.flatMap((p: any) => p.spec.containers.filter((c: any) => !c.image.includes("@") && built(p, c.name)).map((c: any) => c.image));
+    return scan({ pods, deployments, statefulsets, daemonsets, services, ingresses, configmaps, secrets, pvcs, jobs, cronjobs }, await newestBuilds(pulled), await attention(await this.list("node")));
   },
 };
