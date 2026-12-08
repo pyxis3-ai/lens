@@ -7,7 +7,7 @@ import { security } from "./security";
 import { health } from "./health";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import { machine } from "./host";
+import { backupJob, machine } from "./host";
 import { k0sNews } from "./updates";
 import type { SystemMetrics, Alert, Steal } from "../src/lib/types";
 
@@ -183,6 +183,18 @@ async function checkCertExpiry() {
   for (const [id, cert] of certs) {
     const daysLeft = Math.floor((new Date(cert.notAfter).getTime() - Date.now()) / 86400_000);
     level(id, daysLeft < config.certCritDays, daysLeft < config.certWarnDays, `Cert ${cert.namespace}/${cert.name} expires in ${daysLeft}d`);
+  }
+  if (config.backupCronJob) {
+    const job = await backupJob();
+    const hours = (Date.now() - Date.parse(job?.status?.lastSuccessfulTime ?? "")) / 3600_000;
+    const fault = !job
+      ? "cannot be read"
+      : job.spec.suspend
+        ? "is switched off (suspended)"
+        : hours < config.backupMaxAgeHours
+          ? ""
+          : `has not succeeded ${hours ? `for ${Math.round(hours)} hours` : "yet"}`;
+    when("backup", !!fault, "critical", `The backup job ${config.backupCronJob} ${fault}`);
   }
   const [news] = await k0sNews(await k8s.list("node"));
   when("k0s-update", !!news, "warning", `${news?.node} ${news?.message}`);

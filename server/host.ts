@@ -96,10 +96,11 @@ async function images(): Promise<Image[]> {
   return parseImages(await host([...config.hostCtr, "images", "ls"]), usedNames, usedDigests);
 }
 
+export const backupJob = () => k8sGet(`/apis/batch/v1/namespaces/${config.backupCronJob.replace("/", "/cronjobs/")}`);
+
 async function backups(sizes: Map<string, number>): Promise<DiskReport["backups"]> {
   if (!config.backupCronJob) return null;
-  const [namespace, name] = config.backupCronJob.split("/");
-  const [cronJob, listing] = await Promise.all([k8sGet(`/apis/batch/v1/namespaces/${namespace}/cronjobs/${name}`), host(["ls", "-1", config.backupDir])]);
+  const [cronJob, listing] = await Promise.all([backupJob(), host(["ls", "-1", config.backupDir])]);
   const snapshots = listing.split("\n").filter(Boolean).sort();
   return {
     cronJob: config.backupCronJob,

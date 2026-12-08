@@ -48,7 +48,9 @@ function resetRestarts() {
       .map((o) => [`${o.kind}/${o.namespace}/${o.name}`, o]),
   );
   return owners.size
-    ? restartOwners("Kubernetes sets a restart count back to zero only when the pod is replaced. Restart", [...owners.values()])
+    ? restartOwners("Kubernetes sets a restart count back to zero only when the pod is replaced, and a restarted app on a moving tag such as :latest comes back on the newest build. Restart", [
+        ...owners.values(),
+      ])
     : notify("No pod that has restarted is run by a deployment, statefulset or daemonset");
 }
 

@@ -54,4 +54,5 @@ export const config = {
   geoipReloadInterval: 6 * 3600_000,
   backupCronJob: process.env.BACKUP_CRONJOB || "",
   backupDir: process.env.BACKUP_DIR || "",
+  backupMaxAgeHours: 36,
 };
