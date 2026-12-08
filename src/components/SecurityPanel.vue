@@ -65,7 +65,7 @@ async function unban(jail: string, ip: string) {
                     <tbody>
                       <tr v-for="ban in bans" :key="ban.ip" class="row-hover">
                         <td class="text-red-400"><Ip :ip="ban.ip" /></td>
-                        <td class="text-zinc-500 whitespace-nowrap">{{ ban.until ? `until ${ban.until}` : "" }}</td>
+                        <td class="text-zinc-500 whitespace-nowrap">{{ !ban.until ? "" : ban.until.startsWith("9999") ? "no end date" : `until ${ban.until}` }}</td>
                         <td class="text-right">
                           <button v-if="hostAccess" class="text-zinc-600 hover:text-emerald-400" title="Lift this ban" @click.stop="unban(name, ban.ip)"><LockOpen :size="12" /></button>
                         </td>
