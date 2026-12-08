@@ -162,7 +162,7 @@ const RESOURCE_TYPES: ResourceType[] = ["llm", "pods", "deploy", "sts", "ds", "r
 
 const searchEl = ref<HTMLInputElement | null>(null);
 const allNamespaces = computed(() => [...new Set(pods.value.map((p) => p.namespace))].sort());
-const podIssues = computed(() => filtered.value.pods.filter((p) => p.status !== "Running" || !p.ready || p.restarts > 0).length);
+const podIssues = computed(() => filtered.value.pods.filter((p) => p.status !== "Succeeded" && (p.status !== "Running" || !p.ready || p.restarts > 0)).length);
 
 defineExpose({ cycleTab, focusSearch: () => searchEl.value?.focus() });
 

@@ -63,25 +63,19 @@ export function updateThreshold(id: string, warnValue: unknown, critValue: unkno
 const activeAlerts = new Map<string, Alert>();
 const acknowledgedIds = new Set<string>();
 
-const notified = new Set<string>();
-
 function fire(id: string, level: "warning" | "critical", message: string) {
   if (activeAlerts.has(id) || acknowledgedIds.has(id)) return;
   activeAlerts.set(id, { id, level, message, ts: Date.now(), resolved: false, acknowledged: false });
   console.log(`[ALERT ${level.toUpperCase()}] ${message}`);
   setTimeout(() => {
-    if (activeAlerts.get(id)?.message !== message) return;
-    notified.add(id);
-    notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${message}`);
+    if (activeAlerts.get(id)?.message === message && store.markNotified(id, message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${message}`);
   }, config.alertNotifyDelay);
 }
 
 function resolve(id: string) {
-  const alert = activeAlerts.get(id);
-  if (!alert) return;
-  activeAlerts.delete(id);
-  acknowledgedIds.delete(id);
-  if (notified.delete(id)) notify(`✅ RESOLVED: ${alert.message}`);
+  if (activeAlerts.delete(id)) acknowledgedIds.delete(id);
+  const message = store.clearNotified(id);
+  if (message) notify(`✅ RESOLVED: ${message}`);
 }
 
 export function acknowledgeAlert(id: string): { ok: boolean } {
@@ -150,7 +144,7 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
       .map((p) => p.name)
       .slice(0, 3)
       .join(", ");
-  const notReady = pods.filter((p) => p.status !== "Running" || !p.ready);
+  const notReady = pods.filter((p) => p.status !== "Succeeded" && (p.status !== "Running" || !p.ready));
   if (notReady.length) fire("pods-notready", "warning", `${notReady.length} pods not ready: ${names(notReady)}`);
   else resolve("pods-notready");
 

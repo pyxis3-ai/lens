@@ -48,6 +48,10 @@ db.exec(`
     object TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_edits_path ON edits(path);
+  CREATE TABLE IF NOT EXISTS notified (
+    id TEXT PRIMARY KEY,
+    message TEXT NOT NULL
+  );
 `);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -88,6 +92,10 @@ export const store = {
 
   metricsHistory: (hours: number) =>
     history("metrics", "ROUND(AVG(cpu), 1) AS cpu, ROUND(AVG(memory), 1) AS memory, ROUND(AVG(disk), 1) AS disk, ROUND(AVG(load), 2) AS load, ROUND(AVG(rx)) AS rx, ROUND(AVG(tx)) AS tx", hours),
+
+  markNotified: (id: string, message: string) => db.run("INSERT OR IGNORE INTO notified (id, message) VALUES (?, ?)", [id, message]).changes > 0,
+
+  clearNotified: (id: string) => (db.query("DELETE FROM notified WHERE id = ? RETURNING message").get(id) as { message: string } | null)?.message,
 
   saveEdit(path: string, object: string) {
     db.run("INSERT INTO edits (ts, path, object) VALUES (?, ?, ?)", [nowSec(), path, object]);
