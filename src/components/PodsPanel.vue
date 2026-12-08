@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X } from "@lucide/vue";
+import { TriangleAlert, RotateCw, Trash2, ScrollText, Terminal, X, Eraser } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import type { Pod } from "../lib/types";
 import { timeAgo, formatBytes, podSymbol, podColor, cpuMillis } from "../lib/formatters";
@@ -27,6 +27,18 @@ function toggleSort(field: typeof sortField.value) {
 
 async function deletePod(pod: Pod) {
   if (await approve(`Delete ${pod.namespace}/${pod.name}?`)) await act(`Deleting ${pod.namespace}/${pod.name}`, () => postJson("/api/pod/delete", { namespace: pod.namespace, name: pod.name }));
+}
+
+async function resetRestarts() {
+  if (await approve("Reset the restart counts of every pod?", "Lens then shows only the restarts that happen from now on. Kubernetes keeps its own totals until a pod is replaced."))
+    await act("Resetting the restart counts", () => postJson("/api/pods/restarts/reset", {}));
+}
+
+function lastStop(pod: Pod) {
+  const t = pod.lastTermination;
+  if (!pod.restarts || !t) return "";
+  const why = t.reason === "Unknown" ? "the server or its container runtime restarted" : `${t.reason}, exit code ${t.exitCode}`;
+  return `Last stop ${timeAgo(t.time)} ago: ${why}`;
 }
 
 async function restartDeploy(pod: Pod) {
@@ -160,7 +172,10 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <th class="cursor-pointer hover:text-zinc-400" @click="toggleSort('name')">NAME</th>
             <th class="text-center">RDY</th>
             <th>STATUS</th>
-            <th class="text-right cursor-pointer hover:text-zinc-400" title="Restarts" @click="toggleSort('restarts')"><RotateCw :size="11" /></th>
+            <th class="text-right">
+              <button v-if="pods.some((p) => p.restarts)" class="icon-btn mr-1" title="Reset the restart counts" @click="resetRestarts"><Eraser :size="11" /></button>
+              <span class="cursor-pointer hover:text-zinc-400" title="Restarts" @click="toggleSort('restarts')"><RotateCw :size="11" /></span>
+            </th>
             <th class="text-right cursor-pointer hover:text-zinc-400" @click="toggleSort('cpu')">CPU</th>
             <th class="text-right">%R</th>
             <th class="text-right cursor-pointer hover:text-zinc-400" @click="toggleSort('memory')">MEM</th>
@@ -192,7 +207,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               </td>
               <td class="text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
               <td :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
-              <td class="text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'">{{ pod.restarts }}</td>
+              <td class="text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'" :title="lastStop(pod)">{{ pod.restarts }}</td>
               <td class="text-right" :class="[cpuMillis(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
               <td class="text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>
               <td class="text-right" :class="[(pod.memory || 0) > 1073741824 ? 'text-amber-400' : 'text-zinc-500', pod.memory === null ? 'italic' : '']">{{ memDisplay(pod) }}</td>

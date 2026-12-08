@@ -4,7 +4,7 @@ import { k8s, k8sRead } from "./k8s";
 import { security } from "./security";
 import { nginx } from "./nginx";
 import { store } from "./db";
-import { addClient, removeClient, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
+import { addClient, removeClient, broadcast, acknowledgeAlert, dismissAlert, getThresholds, updateThreshold, startMonitoring } from "./monitoring";
 import { startExec, execMessage, stopExec } from "./exec";
 import { llm } from "./llm";
 import { isIP } from "net";
@@ -135,6 +135,11 @@ const server = Bun.serve({
       const bad = (error = "invalid params") => Response.json({ ok: false, error }, { status: 400 });
 
       if (path === "/api/pod/delete") return hasNsName ? Response.json(await k8s.deletePod(namespace, name)) : bad();
+      if (path === "/api/pods/restarts/reset") {
+        const result = await k8s.resetRestarts();
+        broadcast("pods", await k8s.pods());
+        return Response.json(result);
+      }
       if (path === "/api/deployment/restart") return hasNsName ? Response.json(await k8s.restartDeployment(namespace, name)) : bad();
       if (path === "/api/deployment/scale") {
         if (!hasNsName) return bad();

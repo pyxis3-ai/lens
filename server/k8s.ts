@@ -1,6 +1,7 @@
 import { readFile } from "fs/promises";
 import { config } from "./config";
 import { memo } from "./cache";
+import { store } from "./db";
 
 const API = config.k8sApi;
 
@@ -58,6 +59,8 @@ export function parseMem(v: string): number {
 
 const list = async (path: string, shape: (item: any) => any): Promise<any[]> => ((await k8sRead(path)).items || []).map(shape);
 
+const containerId = (pod: any, status: any) => `${pod.metadata.uid}/${status.name}`;
+
 const meta = (x: any) => ({ namespace: x.metadata.namespace, name: x.metadata.name, age: x.metadata.creationTimestamp });
 
 export const k8s = {
@@ -66,6 +69,8 @@ export const k8s = {
     if (!podData?.items) return [];
 
     const metricsAvailable = !!topData?.items;
+    const baselines = store.restartBaselines();
+    const restarts = (pod: any, status: any) => Math.max(0, (status?.restartCount || 0) - (baselines.get(containerId(pod, status)) ?? 0));
 
     const containerMetrics: Record<string, { cpu: number; memory: number }> = {};
     const podMetrics: Record<string, { cpu: number; memory: number }> = {};
@@ -94,7 +99,7 @@ export const k8s = {
         return {
           name: c.name,
           ready: cStatus?.ready ?? false,
-          restarts: cStatus?.restartCount || 0,
+          restarts: cStatus ? restarts(p, cStatus) : 0,
           state: cStatus?.state ? Object.keys(cStatus.state)[0] : "unknown",
           cpu: cMetrics ? cMetrics.cpu : null,
           memory: cMetrics ? cMetrics.memory : null,
@@ -120,7 +125,7 @@ export const k8s = {
         ready: readyCount === totalCount && totalCount > 0,
         readyCount,
         totalCount,
-        restarts: statuses.reduce((s: number, c: any) => s + (c.restartCount || 0), 0),
+        restarts: statuses.reduce((s: number, c: any) => s + restarts(p, c), 0),
         containers,
         node: p.spec.nodeName,
         ip: p.status.podIP || "",
@@ -133,6 +138,12 @@ export const k8s = {
         ownerName: p.metadata.ownerReferences?.[0]?.name || "",
       };
     });
+  },
+
+  async resetRestarts() {
+    const pods = (await k8sRead("/api/v1/pods")).items || [];
+    store.resetRestarts(pods.flatMap((p: any) => (p.status.containerStatuses || []).filter((c: any) => c.restartCount).map((c: any) => [containerId(p, c), c.restartCount])));
+    return { ok: true };
   },
 
   async podLogs(namespace: string, pod: string, container?: string, tail = 200) {

@@ -52,6 +52,10 @@ db.exec(`
     id TEXT PRIMARY KEY,
     message TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS restart_baselines (
+    container TEXT PRIMARY KEY,
+    count INTEGER NOT NULL
+  );
 `);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -96,6 +100,13 @@ export const store = {
   markNotified: (id: string, message: string) => db.run("INSERT OR IGNORE INTO notified (id, message) VALUES (?, ?)", [id, message]).changes > 0,
 
   clearNotified: (id: string) => (db.query("DELETE FROM notified WHERE id = ? RETURNING message").get(id) as { message: string } | null)?.message,
+
+  restartBaselines: () => new Map((db.query("SELECT container, count FROM restart_baselines").all() as { container: string; count: number }[]).map((r) => [r.container, r.count])),
+
+  resetRestarts: db.transaction((counts: [string, number][]) => {
+    db.run("DELETE FROM restart_baselines");
+    for (const row of counts) db.run("INSERT INTO restart_baselines (container, count) VALUES (?, ?)", row);
+  }),
 
   saveEdit(path: string, object: string) {
     db.run("INSERT INTO edits (ts, path, object) VALUES (?, ?, ?)", [nowSec(), path, object]);
