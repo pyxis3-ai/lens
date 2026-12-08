@@ -7,7 +7,7 @@ import type { NginxStats, NginxAttack } from "../src/lib/types";
 const fetchLog = memo(config.nginxCacheTTL, async () => {
   const pods = await k8s.podsByLabel(config.nginxNamespace, config.nginxLabel);
   if (!pods.length) return { records: [] as any[], wafBlocks: 0, blocks: parseBlocks([]) };
-  const raw = await k8s.podLogs(config.nginxNamespace, pods[0], { tail: config.nginxLogLines });
+  const raw = (await Promise.all(pods.map((pod) => k8s.podLogs(config.nginxNamespace, pod, { tail: config.nginxLogLines })))).flat();
   const records: any[] = [];
   for (const line of raw) {
     if (!line.includes('"status":')) continue;
@@ -97,6 +97,7 @@ export const nginx = {
     };
     const attacks = records
       .filter((j) => j.status >= 400)
+      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
       .map((j) => ({ time: j.time, ip: j.remote, method: j.method, uri: j.uri, status: j.status, host: j.host, ua: j.ua, rules: rules(j) }))
       .slice(-limit);
     return { attacks, attackCount: attacks.length };

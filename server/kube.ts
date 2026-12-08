@@ -1,16 +1,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "fs/promises";
+import { dirname } from "path";
 import { config } from "./config";
 import { memo } from "./cache";
 
 export class Refused extends Error {}
 
-type Auth = { headers: Record<string, string>; tls?: { cert: string; key: string } };
+type Auth = { headers: Record<string, string>; tls: { ca?: string; cert?: string; key?: string; rejectUnauthorized?: boolean } };
 type Cluster = { name: string; api: string; ws: string; auth: () => Promise<Auth> };
 
 export const HOME = "local";
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const homeToken = memo(config.tokenCacheTTL, async () => (await readFile(config.k8sTokenPath, "utf-8")).trim());
+const homeCa = memo(config.tokenCacheTTL, async () => (config.k8sApi.startsWith("https:") ? readFile(`${dirname(config.k8sTokenPath)}/ca.crt`, "utf-8") : undefined));
 
 const clusters = new Map<string, Cluster>([
   [
@@ -25,6 +27,7 @@ const clusters = new Map<string, Cluster>([
             throw new Error("Lens has no Kubernetes token");
           }),
         ),
+        tls: { ca: await homeCa() },
       }),
     },
   ],
@@ -38,7 +41,8 @@ for (const path of config.kubeconfig.split(":").filter(Boolean)) {
   const named = (list: any[], name: string) => list?.find((x) => x.name === name);
   const text = async (inline?: string, path?: string) => (inline ? Buffer.from(inline, "base64").toString() : path ? readFile(path, "utf-8") : "");
   for (const { name, context } of file?.contexts ?? []) {
-    const api = named(file.clusters, context.cluster)?.cluster?.server?.replace(/\/$/, "");
+    const target = named(file.clusters, context.cluster)?.cluster ?? {};
+    const api = target.server?.replace(/\/$/, "");
     const user = named(file.users, context.user)?.user ?? {};
     if (!api || user.exec || user["auth-provider"] || clusters.has(name)) {
       console.error(`[kube] skipped the context ${name}: Lens signs in with a token or a client certificate, and each context needs its own name`);
@@ -50,8 +54,12 @@ for (const path of config.kubeconfig.split(":").filter(Boolean)) {
       ws: api.replace(/^http/, "ws"),
       auth: async () => {
         const token = user.token ?? (user.tokenFile ? (await readFile(user.tokenFile, "utf-8")).trim() : "");
-        const [cert, key] = await Promise.all([text(user["client-certificate-data"], user["client-certificate"]), text(user["client-key-data"], user["client-key"])]);
-        return { headers: token ? bearer(token) : {}, ...(cert && { tls: { cert, key } }) };
+        const [ca, cert, key] = await Promise.all([
+          text(target["certificate-authority-data"], target["certificate-authority"]),
+          text(user["client-certificate-data"], user["client-certificate"]),
+          text(user["client-key-data"], user["client-key"]),
+        ]);
+        return { headers: token ? bearer(token) : {}, tls: { ...(ca && { ca }), ...(cert && { cert, key }), rejectUnauthorized: !target["insecure-skip-tls-verify"] } };
       },
     });
   }
@@ -70,7 +78,7 @@ export async function kubeOptions(init: RequestInit = {}) {
   const { headers, tls } = await cluster().auth();
   const merged = new Headers(init.headers);
   for (const [name, value] of Object.entries(headers)) merged.set(name, value);
-  return { ...init, headers: merged, tls: { rejectUnauthorized: false, ...tls } };
+  return { ...init, headers: merged, tls };
 }
 
 export const kube = async (path: string, init?: RequestInit) => fetch(cluster().api + path, (await kubeOptions(init)) as RequestInit);
@@ -99,7 +107,7 @@ export async function k8sWrite(method: string, path: string, body?: any): Promis
   }
 }
 
-export const parseCpu = (v: string) => (!v ? 0 : v.endsWith("n") ? parseInt(v) / 1e6 : v.endsWith("m") ? parseFloat(v) : parseFloat(v) * 1000);
+export const parseCpu = (v: string) => (!v ? 0 : v.endsWith("n") ? parseInt(v) / 1e6 : v.endsWith("u") ? parseInt(v) / 1e3 : v.endsWith("m") ? parseFloat(v) : parseFloat(v) * 1000);
 
 const UNITS: Record<string, number> = { Ki: 2 ** 10, Mi: 2 ** 20, Gi: 2 ** 30, Ti: 2 ** 40, k: 1e3, M: 1e6, G: 1e9, T: 1e12, m: 1e-3 };
 

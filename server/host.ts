@@ -142,7 +142,9 @@ export const disk = {
     const unused = (await images()).filter((i) => !i.used);
     if (unused.length) await host([...config.hostCtr, "images", "rm", "--sync", ...unused.flatMap((i) => i.refs)]);
     await scan();
-    return { ok: true, removed: unused.length, bytes: unused.reduce((s, i) => s + i.bytes, 0) };
+    if (report.error) return { ok: false, error: report.error };
+    const left = unused.filter((i) => report.images.some((kept) => kept.digest === i.digest)).length;
+    return { ok: !left, removed: unused.length - left, error: left ? `${left} of ${unused.length} unused images are still there` : undefined };
   },
   start() {
     if (!config.hostAccess) return;

@@ -33,7 +33,7 @@ let prevNet = { rx: 0, tx: 0, ts: Date.now() };
 
 export const metrics = {
   async system(): Promise<SystemMetrics> {
-    const [meminfo, loadavg, stat, uptime, netdev, netstat] = await Promise.all(["meminfo", "loadavg", "stat", "uptime", "net/dev", "net/tcp"].map(readProc));
+    const [meminfo, loadavg, stat, uptime, netdev, ...sockets] = await Promise.all(["meminfo", "loadavg", "stat", "uptime", "1/net/dev", "1/net/tcp", "1/net/tcp6"].map(readProc));
 
     const mem = (k: string) => parseInt(meminfo.match(new RegExp(`${k}:\\s+(\\d+)`))?.[1] || "0") * 1024;
     const [memTotal, memAvail, swapTotal, swapFree] = ["MemTotal", "MemAvailable", "SwapTotal", "SwapFree"].map(mem);
@@ -64,7 +64,7 @@ export const metrics = {
       cpu: { percent, cores: perCore.length, perCore, load1: parseFloat(loads[0] || "0"), load5: parseFloat(loads[1] || "0"), load15: parseFloat(loads[2] || "0"), steal: steal.current() },
       memory: { total: memTotal, used: memUsed, available: memAvail, buffers: mem("Buffers"), cached: mem("Cached"), percent: memTotal ? tenth(memUsed / memTotal) : 0 },
       swap: { total: swapTotal, used: swapUsed, percent: swapTotal ? tenth(swapUsed / swapTotal) : 0 },
-      network: { rxBytes: net.rx, txBytes: net.tx, ...rates, connections: netstat.split("\n").filter((l) => l.trim() && !l.includes("local_address")).length },
+      network: { rxBytes: net.rx, txBytes: net.tx, ...rates, connections: sockets.flatMap((s) => s.split("\n")).filter((l) => l.trim() && !l.includes("local_address")).length },
       disk,
       uptime: parseFloat(uptime.split(" ")[0] || "0"),
       processes: parseInt(loads[3]?.split("/")[1] || "0"),

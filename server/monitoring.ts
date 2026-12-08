@@ -59,8 +59,8 @@ export const getThresholds = () => ({ ...thresholds });
 
 export function updateThreshold(id: string, warnValue: unknown, critValue: unknown): { ok: boolean; error?: string } {
   if (!thresholds[id]) return { ok: false, error: "no such threshold" };
-  const warn = Math.max(0, parseFloat(String(warnValue)) || 0);
-  const crit = Math.max(0, parseFloat(String(critValue)) || 0);
+  const [warn, crit] = [warnValue, critValue];
+  if (typeof warn !== "number" || typeof crit !== "number" || !(warn >= 0) || !(crit >= warn)) return { ok: false, error: "warn and crit must be numbers, and warn not above crit" };
   thresholds[id] = { warn, crit };
   store.saveThreshold(id, warn, crit);
   return { ok: true };
@@ -79,7 +79,8 @@ function fire(id: string, level: "warning" | "critical", message: string) {
 }
 
 function resolve(id: string) {
-  if (activeAlerts.delete(id)) acknowledgedIds.delete(id);
+  activeAlerts.delete(id);
+  acknowledgedIds.delete(id);
   const message = store.clearNotified(id);
   if (message) notify(`✅ RESOLVED: ${message}`);
 }
@@ -134,8 +135,6 @@ const when = (id: string, on: boolean, severity: "warning" | "critical", msg: st
 const first = (pods: any[], of = (p: any) => p.name) => pods.slice(0, 3).map(of).join(", ");
 
 function evaluateAlerts(system: SystemMetrics, pods: any[]) {
-  if (!system) return;
-
   const t = thresholds;
   const loadPct = system.cpu.cores > 0 ? (system.cpu.load15 / system.cpu.cores) * 100 : 0;
 
@@ -152,7 +151,7 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   when("pods-notready", !!notReady.length, "warning", `${notReady.length} pods not ready: ${first(notReady)}`);
   const oomPods = pods.filter((p) => p.lastTermination?.reason === "OOMKilled" && !(p.status === "Running" && p.ready));
   when("pods-oom", !!oomPods.length, "critical", `OOMKilled: ${first(oomPods)}`);
-  const crashLoop = pods.filter((p) => p.restarts > config.crashLoopThreshold);
+  const crashLoop = pods.filter((p) => p.reason === "CrashLoopBackOff");
   when("pods-crash", !!crashLoop.length, "warning", `Crash looping: ${first(crashLoop, (p) => `${p.name}(${p.restarts})`)}`);
   const noLimits = pods.filter((p) => p.containers?.some((c: any) => !c.limits?.memory && !c.limits?.cpu));
   when("pods-nolimits", noLimits.length > config.noLimitsThreshold, "warning", `${noLimits.length} pods without resource limits`);
@@ -190,11 +189,12 @@ async function publishSteal(s: Steal) {
 const getActiveAlerts = (): Alert[] => [...activeAlerts.values()];
 
 async function checkCertExpiry() {
-  for (const cert of await k8s.list("certificate")) {
-    if (!cert.notAfter) continue;
+  const certs = new Map<string, any>((await k8s.list("certificate")).filter((c: any) => c.notAfter).map((c: any) => [`cert-${c.namespace}/${c.name}`, c]));
+  for (const [id, cert] of certs) {
     const daysLeft = Math.floor((new Date(cert.notAfter).getTime() - Date.now()) / 86400_000);
-    level(`cert-${cert.name}`, daysLeft < config.certCritDays, daysLeft < config.certWarnDays, `Cert ${cert.name} expires in ${daysLeft}d`);
+    level(id, daysLeft < config.certCritDays, daysLeft < config.certWarnDays, `Cert ${cert.namespace}/${cert.name} expires in ${daysLeft}d`);
   }
+  for (const id of activeAlerts.keys()) if (id.startsWith("cert-") && !certs.has(id.replace(/-(crit|warn)$/, ""))) resolve(id);
 }
 
 function loop(interval: number, fn: () => Promise<unknown>, label: string) {
@@ -205,8 +205,9 @@ function loop(interval: number, fn: () => Promise<unknown>, label: string) {
   tick();
 }
 
-let lastAttackTs = 0;
+let lastAttackTs = store.lastAttack() * 1000;
 let minute: SystemMetrics[] = [];
+let latest: SystemMetrics | null = null;
 
 const evaluateHost = async () => when("reboot-required", !!(await machine())?.rebootRequired, "warning", "The server needs a reboot to finish its updates");
 
@@ -214,7 +215,7 @@ export function startMonitoring() {
   loop(
     config.systemInterval,
     async () => {
-      const system = await metrics.system();
+      const system = (latest = await metrics.system());
       broadcast("system", system);
       minute.push(system);
       if (minute.length * config.systemInterval < 60_000) return;
@@ -235,10 +236,11 @@ export function startMonitoring() {
   loop(
     config.podsInterval,
     async () => {
-      const [pods, sec, sys] = await Promise.all([k8s.pods(), security.summary(), metrics.system()]);
-      broadcast("pods", pods);
+      const [pods, sec] = await Promise.all([k8s.pods().catch((e) => (console.error("[monitoring] pods:", (e as Error).message), null)), security.summary()]);
+      when("kubernetes", !pods, "critical", "Kubernetes does not answer Lens, so the pods shown are the last ones it gave");
+      if (pods) broadcast("pods", pods);
       broadcast("security", sec);
-      evaluateAlerts(sys, pods);
+      if (latest) evaluateAlerts(latest, pods ?? []);
       await evaluateHost();
       broadcast("alerts", getActiveAlerts());
       for (const cluster of new Set([...WS_CLIENTS].map((ws) => ws.data.cluster as string))) if (cluster !== HOME) await podsOf(cluster);

@@ -13,8 +13,7 @@ const workload = (kind: unknown, allowed: string[], namespace: unknown, name: un
 
 export const k8s = {
   async pods() {
-    const [podData, topData] = await Promise.all([k8sGet("/api/v1/pods"), k8sGet("/apis/metrics.k8s.io/v1beta1/pods")]);
-    if (!podData?.items) return [];
+    const [podData, topData] = await Promise.all([k8sRead("/api/v1/pods"), k8sGet("/apis/metrics.k8s.io/v1beta1/pods")]);
 
     const metricsAvailable = !!topData?.items;
 
@@ -52,6 +51,9 @@ export const k8s = {
       });
 
       const statuses = p.status.containerStatuses || [];
+      const stuck = [...(p.status.initContainerStatuses || []), ...statuses]
+        .map((c: any) => c.state?.waiting?.reason || (c.state?.terminated?.exitCode ? c.state.terminated.reason : ""))
+        .find(Boolean);
       const readyCount = statuses.filter((c: any) => c.ready).length;
       const totalCount = (p.spec.containers || []).length;
 
@@ -59,6 +61,7 @@ export const k8s = {
         ...meta(p),
         ports: [...new Set((p.spec.containers || []).flatMap((c: any) => (c.ports || []).filter((x: any) => (x.protocol ?? "TCP") === "TCP").map((x: any) => x.containerPort)))],
         status: p.status.phase,
+        reason: p.metadata.deletionTimestamp ? "Terminating" : stuck || "",
         ready: readyCount === totalCount && totalCount > 0,
         readyCount,
         totalCount,
@@ -104,7 +107,7 @@ export const k8s = {
   patchNodeStatus: (name: string, status: any) => k8sWrite("PATCH", `${objectPath(KINDS.node, "", name)}/status`, { status }),
 
   async events(limit = 50) {
-    return ((await k8sRead(`/api/v1/events?limit=${limit}`)).items || [])
+    return ((await k8sRead("/api/v1/events")).items || [])
       .sort((a: any, b: any) => new Date(b.lastTimestamp || b.metadata.creationTimestamp || 0).getTime() - new Date(a.lastTimestamp || a.metadata.creationTimestamp || 0).getTime())
       .slice(0, limit)
       .map((e: any) => ({
@@ -136,7 +139,8 @@ export const k8s = {
       kind: "Job",
       metadata: {
         name: job,
-        annotations: { "cronjob.kubernetes.io/instantiate": "manual" },
+        labels: cronJob.spec.jobTemplate.metadata?.labels,
+        annotations: { ...cronJob.spec.jobTemplate.metadata?.annotations, "cronjob.kubernetes.io/instantiate": "manual" },
         ownerReferences: [{ apiVersion: "batch/v1", kind: "CronJob", name: cronJob.metadata.name, uid: cronJob.metadata.uid, controller: true }],
       },
       spec: cronJob.spec.jobTemplate.spec,

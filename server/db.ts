@@ -32,6 +32,7 @@ function history(table: string, columns: string, hours: number): History {
 
 export const store = {
   saveAttack: (a: { ip: string; uri: string }) => insert("attacks", { ts: nowSec(), ip: a.ip, uri: a.uri }),
+  lastAttack: () => (db.query("SELECT MAX(ts) AS ts FROM attacks").get() as { ts: number | null }).ts ?? 0,
   saveSteal: (percent: number, longest: number) => insert("steal", { ts: nowSec(), percent, longest }),
 
   stealSince(ms: number): Steal | null {

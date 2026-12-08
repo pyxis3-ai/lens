@@ -4,7 +4,7 @@ import { store } from "./db";
 
 export function editable(object: any) {
   const { status, ...rest } = object;
-  const { managedFields, resourceVersion, uid, creationTimestamp, generation, selfLink, ...metadata } = rest.metadata;
+  const { managedFields, uid, creationTimestamp, generation, selfLink, ...metadata } = rest.metadata;
   return { ...rest, metadata };
 }
 
@@ -17,7 +17,11 @@ export const resource = {
     const before = await k8sGet(path);
     if (!before) return { ok: false, error: "not found" };
     const res = await k8sWrite("PUT", path, editable(object));
-    if (res.ok) store.saveEdit(scope() + path, JSON.stringify(editable(before)));
+    if (res.ok)
+      store.saveEdit(
+        scope() + path,
+        JSON.stringify(editable(before), (key, value) => (key === "resourceVersion" ? undefined : value)),
+      );
     return res;
   },
 

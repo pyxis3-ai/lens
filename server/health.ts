@@ -46,7 +46,6 @@ async function ask(url: string, host: string) {
       redirect: "manual",
       headers: { host, "user-agent": "lens-healthcheck/1.0 (+https://lens.pyxis3.ai)" },
       signal: AbortSignal.timeout(config.healthTimeout),
-      tls: { rejectUnauthorized: false },
     });
     return { status: res.status, ok: answering(res), latency: Math.round(performance.now() - start) };
   } catch (e: any) {

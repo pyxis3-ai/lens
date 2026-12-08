@@ -174,7 +174,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                 <button v-if="pod.containers.length > 1" @click.stop="expand(pod)" class="ml-1 icon-btn">{{ expandedPod === podKey(pod) ? "▾" : "▸" }}{{ pod.containers.length }}</button>
               </td>
               <td class="text-center" :class="pod.readyCount === pod.totalCount ? 'text-emerald-400' : 'text-amber-400'">{{ pod.readyCount }}/{{ pod.totalCount }}</td>
-              <td :class="podColor(pod.status, pod.ready)">{{ pod.status }}</td>
+              <td :class="podColor(pod.status, pod.ready)">{{ pod.reason || pod.status }}</td>
               <td class="text-right" :class="pod.restarts > 0 ? 'text-amber-400' : 'text-zinc-600'" :title="lastStop(pod)">{{ pod.restarts }}</td>
               <td class="text-right" :class="[cpuMillis(pod.cpu) > 500 ? 'text-amber-400' : 'text-zinc-500', pod.cpu === null ? 'italic' : '']">{{ cpuDisplay(pod) }}</td>
               <td class="text-right" :class="pctColor(pctOfReq(pod, 'cpu'))">{{ pctOfReq(pod, "cpu") }}</td>

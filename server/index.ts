@@ -82,6 +82,11 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
   const upgrade = (data: object): Response | undefined =>
     (server.upgrade as any)(req, { data: { cluster: cluster().name, ...data } }) ? undefined : new Response("WebSocket upgrade failed", { status: 400 });
 
+  if (config.apiSecret && path !== "/api/health") {
+    const auth = req.headers.get("x-api-secret") || req.headers.get("authorization")?.replace("Bearer ", "");
+    if (auth !== config.apiSecret) return new Response("Unauthorized", { status: 401 });
+  }
+
   if (path.startsWith("/ws")) {
     const origin = req.headers.get("origin");
     if (origin && ![req.headers.get("host"), req.headers.get("x-forwarded-host")].includes(new URL(origin).host)) return new Response("Forbidden", { status: 403 });
@@ -92,11 +97,6 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
       if (!namespace || !pod || !container) return new Response("namespace, pod, and container required", { status: 400 });
       return upgrade({ type: "exec", namespace, pod, container, command: path === "/ws/exec" ? ["/bin/sh"] : undefined, label: `${namespace}/${pod}:${container}` });
     }
-  }
-
-  if (config.apiSecret && path !== "/api/health") {
-    const auth = req.headers.get("x-api-secret") || req.headers.get("authorization")?.replace("Bearer ", "");
-    if (auth !== config.apiSecret) return new Response("Unauthorized", { status: 401 });
   }
 
   if (forward) {

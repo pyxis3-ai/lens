@@ -42,6 +42,7 @@ export type Pod = {
   labels: Record<string, string>;
   ports: number[];
   status: string;
+  reason: string;
   ready: boolean;
   readyCount: number;
   totalCount: number;

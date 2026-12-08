@@ -8,7 +8,6 @@ export const config = {
   nginxLabel: process.env.NGINX_LABEL || "app=nginx-ingress",
   nginxNamespace: process.env.NGINX_NAMESPACE || "nginx-ingress",
   alertWebhook: process.env.ALERT_WEBHOOK || "",
-  crashLoopThreshold: 5,
   noLimitsThreshold: 5,
   certWarnDays: 14,
   certCritDays: 7,

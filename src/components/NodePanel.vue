@@ -88,7 +88,7 @@ const consumers = computed(() => [
         >memory <span class="text-zinc-300">{{ n.memory !== null ? formatBytes(n.memory) : "-" }}</span> of {{ formatBytes(n.allocatable.memory) }}</span
       >
       <span class="text-zinc-500"
-        >pods <span class="text-zinc-300">{{ pods.length }}</span> of {{ n.allocatable.pods }}</span
+        >pods <span class="text-zinc-300">{{ pods.filter((p) => p.node === n.name).length }}</span> of {{ n.allocatable.pods }}</span
       >
       <span class="text-zinc-600">{{ n.version }}</span>
       <span class="text-zinc-600">{{ n.os }}</span>

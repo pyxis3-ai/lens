@@ -100,7 +100,7 @@ export const KINDS: Record<string, Kind> = {
   job: kind("batch", "jobs", (j) => ({
     completions: `${j.status.succeeded || 0}/${j.spec.completions || 1}`,
     duration: j.status.startTime && j.status.completionTime ? Math.round((new Date(j.status.completionTime).getTime() - new Date(j.status.startTime).getTime()) / 1000) : null,
-    status: j.status.conditions?.[0]?.type || (j.status.active ? "Running" : "Unknown"),
+    status: j.status.conditions?.find((c: any) => ["Complete", "Failed", "Suspended"].includes(c.type) && c.status === "True")?.type || (j.status.active ? "Running" : "Unknown"),
   })),
   node: { ...kind("", "nodes", undefined, true), list: nodes },
   certificate: kind("cert-manager.io", "certificates", (c) => ({

@@ -145,7 +145,9 @@ async function each<R extends Row>(question: string, doing: string, rows: R[], r
   const several = names.length > 1;
   if (!names.length || !(await approve(`${question} ${several ? `these ${names.length}` : names[0]}?`, several ? names.join("\n") : ""))) return false;
   return act(`${doing} ${several ? `${names.length} objects` : names[0]}`, async () => {
-    for (const row of rows) await run(row);
+    const failed: string[] = [];
+    for (const row of rows) await run(row).catch((e) => failed.push(several ? `${rowName(row)}: ${e.message}` : e.message));
+    if (failed.length) throw new Error(failed.join("; "));
   });
 }
 const post =
