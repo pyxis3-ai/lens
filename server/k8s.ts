@@ -170,7 +170,7 @@ export const k8s = {
   async forward(req: Request, type: string, namespace: string, name: string, port: string, rest: string) {
     const headers = new Headers(req.headers);
     for (const h of ["host", "cookie", "authorization", "x-api-secret", "x-lens-cluster", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-    const res = await kube(`/api/v1/namespaces/${namespace}/${type}s/${name}:${port}/proxy${rest}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+    const res = await kube(`/api/v1/namespaces/${namespace}/${type}s/${name}:${port}/proxy${rest}`, { method: req.method, headers, body: req.body, redirect: "manual" }, 0);
     const answer = new Headers(res.headers);
     for (const h of ["set-cookie", "content-encoding", "content-length"]) answer.delete(h);
     answer.set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups");

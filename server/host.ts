@@ -20,8 +20,8 @@ const bare = (ref: string) => {
 };
 const depth = (path: string) => path.split("/").filter(Boolean).length;
 
-export async function host(cmd: string[]): Promise<string> {
-  const proc = Bun.spawn([...ENTER_HOST, ...cmd], { stdout: "pipe", stderr: "ignore" });
+export async function host(cmd: string[], timeout = config.hostTimeout): Promise<string> {
+  const proc = Bun.spawn([...ENTER_HOST, ...cmd], { stdout: "pipe", stderr: "ignore", timeout });
   const out = await new Response(proc.stdout).text();
   await proc.exited;
   return out;
@@ -117,7 +117,10 @@ async function measure(): Promise<Pick<DiskReport, "volumes" | "folders" | "back
   const volumes = await volumePaths();
   const levels = Math.max(4, depth(config.backupDir), ...volumes.map((v) => depth(v.path)));
   const { sizes, folders } = parseDu(
-    await host(["nice", "-n", "19", "ionice", "-c", "3", "sh", "-c", `du -xB1 -d ${levels} /; find / -xdev -maxdepth ${levels} -type f -size +${config.bigFileMB}M -printf '%s\\t%p\\n'`]),
+    await host(
+      ["nice", "-n", "19", "ionice", "-c", "3", "sh", "-c", `du -xB1 -d ${levels} /; find / -xdev -maxdepth ${levels} -type f -size +${config.bigFileMB}M -printf '%s\\t%p\\n'`],
+      config.diskTimeout,
+    ),
     volumes.map((v) => v.path),
   );
   for (const v of volumes) v.bytes = sizes.get(v.path) ?? null;
@@ -141,7 +144,7 @@ export const disk = {
   scan: () => void scan(),
   async prune() {
     const unused = (await images()).filter((i) => !i.used);
-    if (unused.length) await host([...config.hostCtr, "images", "rm", "--sync", ...unused.flatMap((i) => i.refs)]);
+    if (unused.length) await host([...config.hostCtr, "images", "rm", "--sync", ...unused.flatMap((i) => i.refs)], config.diskTimeout);
     await scan();
     if (report.error) return { ok: false, error: report.error };
     const left = unused.filter((i) => report.images.some((kept) => kept.digest === i.digest)).length;

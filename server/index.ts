@@ -88,9 +88,11 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
     if (auth !== config.apiSecret) return new Response("Unauthorized", { status: 401 });
   }
 
+  const origin = req.headers.get("origin");
+  const here = [req.headers.get("host"), req.headers.get("x-forwarded-host")].flatMap((host) => [`http://${host}`, `https://${host}`]);
+  if (origin && !forward && (path.startsWith("/ws") || req.method === "POST") && !here.includes(origin)) return new Response("Forbidden", { status: 403 });
+
   if (path.startsWith("/ws")) {
-    const origin = req.headers.get("origin");
-    if (origin && ![req.headers.get("host"), req.headers.get("x-forwarded-host")].includes(new URL(origin).host)) return new Response("Forbidden", { status: 403 });
     if (path === "/ws") return upgrade({ type: "broadcast" });
     if (path === "/ws/node") return config.hostAccess ? upgrade(await nodeShell()) : new Response("Host access is off", { status: 404 });
     if (path === "/ws/exec" || path === "/ws/attach") {

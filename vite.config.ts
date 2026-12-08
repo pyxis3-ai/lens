@@ -4,5 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
-  server: { proxy: { "/api": { target: "http://localhost:3002", changeOrigin: true }, "/ws": { target: "ws://localhost:3002", ws: true } } },
+  server: {
+    proxy: { "/api": "http://localhost:3002", "/forward": "http://localhost:3002", "/ws": { target: "ws://localhost:3002", ws: true } },
+  },
 });

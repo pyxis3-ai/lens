@@ -258,7 +258,7 @@ export function startMonitoring() {
   loop(
     config.healthInterval,
     async () => {
-      const res = await kube("/api/v1/pods?watch=1");
+      const res = await kube("/api/v1/pods?watch=1", undefined, 0);
       if (!res.ok) throw new Error(`Kubernetes answered ${res.status}, so pods refresh every ${config.podsInterval / 1000} s only`);
       let due: ReturnType<typeof setTimeout> | undefined;
       for await (const _ of res.body!) due ??= setTimeout(() => ((due = undefined), void podsOf(HOME)), 1000);
