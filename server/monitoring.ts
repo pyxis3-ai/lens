@@ -235,10 +235,11 @@ export function startMonitoring() {
   loop(
     config.podsInterval,
     async () => {
-      const [pods, sec] = await Promise.all([k8s.pods().catch((e) => (console.error("[monitoring] pods:", (e as Error).message), null)), security.summary()]);
+      const quiet = (what: string) => (e: Error) => (console.error(`[monitoring] ${what}:`, e.message), null);
+      const [pods, sec] = await Promise.all([k8s.pods().catch(quiet("pods")), security.summary().catch(quiet("security"))]);
       when("kubernetes", !pods, "critical", "Kubernetes does not answer Lens, so the pods shown are the last ones it gave");
       if (pods) broadcast("pods", pods);
-      broadcast("security", sec);
+      if (sec) broadcast("security", sec);
       if (latest) evaluateAlerts(latest, pods ?? []);
       await evaluateHost();
       broadcast("alerts", getActiveAlerts());

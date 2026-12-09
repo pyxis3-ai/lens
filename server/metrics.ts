@@ -29,7 +29,7 @@ function parseNetworkBytes(dev: string): { rx: number; tx: number } {
   return net;
 }
 
-let prevNet = { rx: 0, tx: 0, ts: Date.now() };
+let prevNet: { rx: number; tx: number; ts: number } | null = null;
 
 export const metrics = {
   async system(): Promise<SystemMetrics> {
@@ -48,9 +48,10 @@ export const metrics = {
 
     const net = parseNetworkBytes(netdev);
     const now = Date.now();
-    const dt = (now - prevNet.ts) / 1000;
-    const rate = (bytes: number, was: number) => Math.round(dt > 0 ? (bytes - was) / dt : 0);
-    const rates = { rxRate: rate(net.rx, prevNet.rx), txRate: rate(net.tx, prevNet.tx) };
+    const was = prevNet ?? { ...net, ts: now };
+    const dt = (now - was.ts) / 1000;
+    const rate = (bytes: number, before: number) => Math.max(0, Math.round(dt > 0 ? (bytes - before) / dt : 0));
+    const rates = { rxRate: rate(net.rx, was.rx), txRate: rate(net.tx, was.tx) };
     prevNet = { ...net, ts: now };
 
     let disk = { total: 0, used: 0, free: 0, percent: 0 };
