@@ -140,7 +140,7 @@ export async function setCluster(name: string) {
   pods.value = [];
   ws?.close();
   connect();
-  await loadResources();
+  await Promise.all([loadResources(), loadEvents(), loadScan()]);
 }
 export const loadClusters = () =>
   load("clusters", async () => {

@@ -20,6 +20,7 @@ export async function startExec(clientWs: any) {
     const options = await kubeOptions({ headers: { "Sec-WebSocket-Protocol": PROTOCOL } });
     const k8sWs = new WebSocket(url, { ...options, headers: Object.fromEntries(options.headers) } as any);
     k8sWs.binaryType = "arraybuffer";
+    const decoders: Record<number, TextDecoder> = { [CH_STDOUT]: new TextDecoder(), [CH_STDERR]: new TextDecoder() };
     const end = (notice: string) => {
       sessions.delete(clientWs);
       quietly(() => clientWs.send(`\r\n\x1b[31m[exec]\x1b[0m ${notice}\r\n`));
@@ -34,7 +35,8 @@ export async function startExec(clientWs: any) {
     k8sWs.onmessage = (event: MessageEvent) => {
       try {
         const data = new Uint8Array(event.data as ArrayBuffer);
-        if (data.length >= 2 && (data[0] === CH_STDOUT || data[0] === CH_STDERR)) clientWs.send(new TextDecoder().decode(data.slice(1)));
+        const decoder = decoders[data[0]];
+        if (data.length >= 2 && decoder) clientWs.send(decoder.decode(data.subarray(1), { stream: true }));
       } catch (e) {
         console.error("[exec] message error:", e);
       }
@@ -45,8 +47,8 @@ export async function startExec(clientWs: any) {
       end("Connection error");
     };
   } catch (e) {
-    clientWs.send(`\r\n[exec] Failed to connect: ${(e as Error).message}\r\n`);
-    clientWs.close();
+    quietly(() => clientWs.send(`\r\n[exec] Failed to connect: ${(e as Error).message}\r\n`));
+    quietly(() => clientWs.close());
   }
 }
 

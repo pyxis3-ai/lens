@@ -24,12 +24,11 @@ const logEl = ref<HTMLElement | null>(null);
 let interval: ReturnType<typeof setInterval>;
 
 async function fetchLogs() {
-  try {
-    lines.value = (await getJson(source.value)).lines;
-    error.value = "";
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
+  const from = source.value;
+  const got = await getJson(from).catch((e: Error) => e);
+  if (from !== source.value) return;
+  if (got instanceof Error) error.value = got.message;
+  else [lines.value, error.value] = [got.lines, ""];
   loading.value = false;
   if (!autoScroll.value) return;
   await nextTick();
@@ -40,7 +39,12 @@ async function fetchLogs() {
 const filteredLines = computed(() => lines.value.filter((l) => l.toLowerCase().includes(searchQuery.value.toLowerCase())));
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const highlightLine = (line: string) =>
-  searchQuery.value ? escapeHtml(line).replace(new RegExp(`(${literal(escapeHtml(searchQuery.value))})`, "gi"), '<mark class="bg-amber-500/30 text-amber-200">$1</mark>') : escapeHtml(line);
+  searchQuery.value
+    ? line
+        .split(new RegExp(`(${literal(searchQuery.value)})`, "gi"))
+        .map((part, i) => (i % 2 ? `<mark class="bg-amber-500/30 text-amber-200">${escapeHtml(part)}</mark>` : escapeHtml(part)))
+        .join("")
+    : escapeHtml(line);
 
 watch(
   () => `${props.namespace}/${props.pod}`,
