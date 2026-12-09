@@ -12,13 +12,19 @@ const emit = defineEmits<{ gone: [] }>();
 const described = ref<{ object: any; editable: any; versions: { id: number; ts: number }[]; owner?: { kind: string; name: string } | null; usedBy?: string[] } | null>(null);
 const draft = ref<string | null>(null);
 const error = ref("");
+let latest = "";
 const pretty = (object: any) => JSON.stringify(object, (k, v) => (k === "managedFields" ? undefined : v), 2);
 
 const attempt = (run: () => Promise<unknown>) => run().catch((e) => (error.value = (e as Error).message));
 function load() {
   draft.value = described.value = null;
   error.value = "";
-  return attempt(async () => (described.value = await getJson(`/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(props.namespace)}&name=${encodeURIComponent(props.name)}`)));
+  const url = `/api/describe?kind=${props.kind}&namespace=${encodeURIComponent(props.namespace)}&name=${encodeURIComponent(props.name)}`;
+  const asked = (latest = url);
+  return attempt(async () => {
+    const got = await getJson(url);
+    if (latest === asked) described.value = got;
+  });
 }
 const send = (url: string, body: () => object) => attempt(async () => (await postJson(url, body()), load()));
 const save = () => send("/api/resource/save", () => ({ kind: props.kind, namespace: props.namespace, name: props.name, object: JSON.parse(draft.value!) }));

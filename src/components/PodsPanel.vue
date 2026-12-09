@@ -157,7 +157,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <th class="text-right">%R</th>
             <th>IP</th>
             <th class="text-right">AGE</th>
-            <th class="text-right sticky right-0 bg-zinc-950">ACT</th>
+            <th class="text-right pin">ACT</th>
           </tr>
         </thead>
         <tbody>
@@ -184,7 +184,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               <td class="text-right" :class="pctColor(pctOfReq(pod, 'memory'))">{{ pctOfReq(pod, "memory") }}</td>
               <td class="text-zinc-600">{{ pod.ip }}</td>
               <td class="text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
-              <td class="text-right sticky right-0 bg-zinc-950">
+              <td class="text-right pin">
                 <button @click.stop="removeAll('pod', [pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Delete"><Trash2 :size="12" /></button>
                 <button @click.stop="killAll([pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Kill now, without waiting for a clean stop"><Zap :size="12" /></button>
                 <button @click.stop="restartOwner(pod)" class="text-zinc-600 hover:text-amber-400" title="Restart what runs it"><RotateCw :size="12" /></button>

@@ -63,6 +63,19 @@ svg.lucide {
   .field {
     @apply bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded px-1.5 py-0.5 outline-none focus:border-emerald-600;
   }
+  .pin {
+    @apply sticky right-0 bg-inherit;
+  }
+  .pin::before,
+  .pin::after {
+    @apply absolute inset-0 -z-10 content-[''];
+  }
+  .pin::before {
+    @apply bg-zinc-950;
+  }
+  .pin::after {
+    @apply bg-inherit;
+  }
   .drill-head {
     @apply flex items-center gap-2 px-3 py-1 text-xs bg-zinc-900/80 border-b border-zinc-800/50;
   }

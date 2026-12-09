@@ -16,7 +16,15 @@ const range = ref<keyof typeof RANGES>("24h");
 const hover = ref<number | null>(null);
 const history = ref<History | null>(null);
 const what = computed(() => `the ${props.title.toLowerCase()} charts`);
-watch(range, (r) => load(what.value, async () => (history.value = await getJson(`${props.url}?hours=${RANGES[r]}`))), { immediate: true });
+watch(
+  range,
+  (r) =>
+    load(what.value, async () => {
+      const got = await getJson(`${props.url}?hours=${RANGES[r]}`);
+      if (range.value === r) history.value = got;
+    }),
+  { immediate: true },
+);
 
 const cols = computed(() => {
   const h = history.value;
