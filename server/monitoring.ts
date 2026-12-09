@@ -71,11 +71,14 @@ const activeAlerts = new Map<string, Alert>();
 const dismissedIds = new Set<string>();
 
 function fire(id: string, level: "warning" | "critical", message: string) {
-  if (activeAlerts.has(id) || dismissedIds.has(id)) return;
-  activeAlerts.set(id, { id, level, message, ts: Date.now() });
+  if (dismissedIds.has(id)) return;
+  const active = activeAlerts.get(id);
+  if (active) return void (active.message = message);
+  const alert = { id, level, message, ts: Date.now() };
+  activeAlerts.set(id, alert);
   console.log(`[ALERT ${level.toUpperCase()}] ${message}`);
   setTimeout(() => {
-    if (activeAlerts.get(id)?.message === message && store.markNotified(id, message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${message}`);
+    if (activeAlerts.get(id) === alert && store.markNotified(id, alert.message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${alert.message}`);
   }, config.alertNotifyDelay);
 }
 

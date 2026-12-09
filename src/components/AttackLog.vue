@@ -34,7 +34,7 @@ import Heads from "./Heads";
       </ExpandableList>
     </div>
 
-    <div v-if="attacks.length" class="overflow-x-auto">
+    <div v-if="attacks.length" class="overflow-x-auto @container">
       <table class="data">
         <Heads :of="['AGE', 'IP', 'ST', 'METHOD', 'HOST', 'URI', ['RULE', '', 'The firewall rule that stopped the request'], 'UA']" />
         <tbody>
@@ -50,21 +50,23 @@ import Heads from "./Heads";
               <td class="text-zinc-600 max-w-40 truncate">{{ a.ua || "-" }}</td>
             </tr>
             <tr v-if="expandedRow === i" class="bg-zinc-900/30">
-              <td colspan="8" class="px-4 py-1.5 text-xs space-y-0.5">
-                <div v-for="r in a.rules" :key="r.id">
-                  <span class="text-zinc-600">rule {{ r.id }}:</span> <span class="text-red-400/80">{{ r.message }}</span> <span class="text-zinc-500 break-all">{{ r.data }}</span>
-                </div>
-                <div>
-                  <span class="text-zinc-600">host:</span> <span class="text-zinc-400">{{ a.host }}</span>
-                </div>
-                <div>
-                  <span class="text-zinc-600">uri:</span> <span class="text-zinc-400 break-all">{{ a.uri }}</span>
-                </div>
-                <div>
-                  <span class="text-zinc-600">ua:</span> <span class="text-zinc-400 break-all">{{ a.ua || "-" }}</span>
-                </div>
-                <div>
-                  <span class="text-zinc-600">time:</span> <span class="text-zinc-400">{{ a.time }}</span>
+              <td colspan="8" class="p-0">
+                <div class="sticky left-0 w-[100cqw] px-4 py-1.5 text-xs space-y-0.5">
+                  <div v-for="r in a.rules" :key="r.id">
+                    <span class="text-zinc-600">rule {{ r.id }}:</span> <span class="text-red-400/80">{{ r.message }}</span> <span class="text-zinc-500 break-all">{{ r.data }}</span>
+                  </div>
+                  <div>
+                    <span class="text-zinc-600">host:</span> <span class="text-zinc-400">{{ a.host }}</span>
+                  </div>
+                  <div>
+                    <span class="text-zinc-600">uri:</span> <span class="text-zinc-400 break-all">{{ a.uri }}</span>
+                  </div>
+                  <div>
+                    <span class="text-zinc-600">ua:</span> <span class="text-zinc-400 break-all">{{ a.ua || "-" }}</span>
+                  </div>
+                  <div>
+                    <span class="text-zinc-600">time:</span> <span class="text-zinc-400">{{ a.time }}</span>
+                  </div>
                 </div>
               </td>
             </tr>

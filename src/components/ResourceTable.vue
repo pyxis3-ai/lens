@@ -47,7 +47,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
     <slot name="bulk" :rows="chosen" />
     <button class="tab hover:text-red-400" @click="removeChosen"><Trash2 :size="12" /> delete</button>
   </Marked>
-  <div class="overflow-x-auto">
+  <div class="overflow-x-auto @container">
     <table class="data">
       <thead>
         <tr class="select-none">
@@ -55,7 +55,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
           <th v-for="c in cols" :key="c.h" class="cursor-pointer hover:text-zinc-400" :class="c.r ? 'text-right' : 'text-left'" @click="sortBy(c)">
             {{ c.h }}<component :is="sort?.down ? ArrowDown : ArrowUp" v-if="sort?.col === c" :size="10" class="ml-0.5" />
           </th>
-          <th class="text-right">ACT</th>
+          <th class="text-right sticky right-0 bg-zinc-950">ACT</th>
         </tr>
       </thead>
       <tbody>
@@ -63,17 +63,19 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
           <tr class="cursor-pointer" :class="open && key(open) === key(r) ? 'bg-emerald-900/20 border-l-2 border-l-emerald-500' : 'row-hover'" @click="toggle(r)">
             <td v-if="!readOnly" @click.stop><input type="checkbox" class="accent-emerald-500" :checked="marked.has(key(r))" @change="marks.toggle(r)" /></td>
             <td v-for="c in cols" :key="c.h" :class="[c.r && 'text-right', cellCls(c, r)]">{{ c.val(r) }}</td>
-            <td class="text-right" @click.stop><slot name="actions" :row="r" /></td>
+            <td class="text-right sticky right-0 bg-zinc-950" @click.stop><slot name="actions" :row="r" /></td>
           </tr>
           <tr v-if="open && key(open) === key(r)" class="bg-emerald-900/10">
             <td :colspan="width" class="p-0">
-              <div class="drill-head">
-                <span class="text-emerald-400">{{ editing ? "edit" : "describe" }}</span>
-                <div :ref="(el) => (head = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
-                <span class="text-zinc-600 text-xs">c:copy name n:namespace esc</span>
-                <button class="icon-btn" title="Close" @click.stop="open = null"><X :size="13" /></button>
+              <div class="sticky left-0 w-[100cqw]">
+                <div class="drill-head">
+                  <span class="text-emerald-400">{{ editing ? "edit" : "describe" }}</span>
+                  <div :ref="(el) => (head = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
+                  <span class="text-zinc-600 text-xs">c:copy name n:namespace esc</span>
+                  <button class="icon-btn" title="Close" @click.stop="open = null"><X :size="13" /></button>
+                </div>
+                <Describe v-model:editing="editing" :kind="kind" :namespace="open.namespace" :name="open.name" :head="head" @gone="open = null" />
               </div>
-              <Describe v-model:editing="editing" :kind="kind" :namespace="open.namespace" :name="open.name" :head="head" @gone="open = null" />
             </td>
           </tr>
         </template>

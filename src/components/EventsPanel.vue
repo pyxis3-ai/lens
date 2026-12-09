@@ -20,7 +20,7 @@ import Heads from "./Heads";
     <Failed :of="['events']" />
     <div>
       <div v-if="!events.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
-      <div v-else class="overflow-x-auto">
+      <div v-else class="overflow-x-auto @container">
         <table class="data">
           <Heads :of="['AGE', 'TYPE', 'NS', 'OBJECT', 'REASON', 'MESSAGE']" />
           <tbody>
@@ -38,7 +38,9 @@ import Heads from "./Heads";
                 <td class="max-w-96 truncate text-zinc-500">{{ e.message }}</td>
               </tr>
               <tr v-if="expandedEvent === keyOf(e)" class="bg-zinc-900/30">
-                <td colspan="6" class="px-4 py-2 text-xs text-zinc-400 whitespace-pre-wrap">{{ e.message }}</td>
+                <td colspan="6" class="p-0">
+                  <div class="sticky left-0 w-[100cqw] px-4 py-2 text-xs text-zinc-400 whitespace-pre-wrap">{{ e.message }}</div>
+                </td>
               </tr>
             </template>
           </tbody>

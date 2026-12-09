@@ -135,7 +135,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
       <button class="tab hover:text-red-400" @click="removeChosen"><Trash2 :size="12" /> delete</button>
       <button class="tab hover:text-red-400" @click="killChosen"><Zap :size="12" /> kill now</button>
     </Marked>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto @container">
       <table class="data">
         <thead>
           <tr class="select-none">
@@ -157,7 +157,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             <th class="text-right">%R</th>
             <th>IP</th>
             <th class="text-right">AGE</th>
-            <th class="text-right">ACT</th>
+            <th class="text-right sticky right-0 bg-zinc-950">ACT</th>
           </tr>
         </thead>
         <tbody>
@@ -184,15 +184,15 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
               <td class="text-right" :class="pctColor(pctOfReq(pod, 'memory'))">{{ pctOfReq(pod, "memory") }}</td>
               <td class="text-zinc-600">{{ pod.ip }}</td>
               <td class="text-right text-zinc-600">{{ timeAgo(pod.age) }}</td>
-              <td class="text-right">
+              <td class="text-right sticky right-0 bg-zinc-950">
                 <button @click.stop="removeAll('pod', [pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Delete"><Trash2 :size="12" /></button>
                 <button @click.stop="killAll([pod])" class="text-zinc-600 hover:text-red-400 mr-1" title="Kill now, without waiting for a clean stop"><Zap :size="12" /></button>
                 <button @click.stop="restartOwner(pod)" class="text-zinc-600 hover:text-amber-400" title="Restart what runs it"><RotateCw :size="12" /></button>
               </td>
             </tr>
             <tr v-if="expandedPod === podKey(pod)" class="bg-zinc-900/30">
-              <td :colspan="colCount" class="px-4 py-1">
-                <div class="text-xs space-y-0.5">
+              <td :colspan="colCount" class="p-0">
+                <div class="sticky left-0 w-[100cqw] px-4 py-1 text-xs space-y-0.5">
                   <div v-for="c in pod.containers" :key="c.name" class="strip gap-3">
                     <span :class="c.ready ? 'text-emerald-400' : 'text-red-400'">{{ c.ready ? "●" : "○" }}</span>
                     <span class="text-zinc-400 w-32 truncate">{{ c.name }}</span>
@@ -208,34 +208,36 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
             </tr>
             <tr v-if="selectedPod === podKey(pod)" data-pod-drill class="bg-emerald-900/10">
               <td :colspan="colCount" class="p-0">
-                <div class="drill-head">
-                  <div class="flex gap-0.5">
-                    <button v-for="([icon, title], mode) in DRILLS" :key="mode" @click.stop="drillMode = mode" :class="{ 'tab-on': drillMode === mode }" class="tab" :title="title">
-                      <component :is="icon" :size="13" />
-                    </button>
+                <div class="sticky left-0 w-[100cqw]">
+                  <div class="drill-head">
+                    <div class="flex gap-0.5">
+                      <button v-for="([icon, title], mode) in DRILLS" :key="mode" @click.stop="drillMode = mode" :class="{ 'tab-on': drillMode === mode }" class="tab" :title="title">
+                        <component :is="icon" :size="13" />
+                      </button>
+                    </div>
+                    <select v-if="(drillMode === 'exec' || drillMode === 'attach') && containerNames.length > 1" v-model="execContainer" @click.stop class="field">
+                      <option v-for="c in containerNames" :key="c" :value="c">{{ c }}</option>
+                    </select>
+                    <a
+                      v-for="port in pod.ports"
+                      :key="port"
+                      class="tab"
+                      target="_blank"
+                      rel="noopener"
+                      title="Open this port in the browser"
+                      :href="`/forward/${clusterName}/pod/${pod.namespace}/${pod.name}/${port}/`"
+                      @click.stop
+                      ><ExternalLink :size="12" /> {{ port }}</a
+                    >
+                    <div :ref="(el) => (drillHead = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
+                    <span class="text-zinc-600 text-xs">e:shell d:describe c:copy name n:namespace esc</span>
+                    <button @click.stop="selectedPod = null" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button>
                   </div>
-                  <select v-if="(drillMode === 'exec' || drillMode === 'attach') && containerNames.length > 1" v-model="execContainer" @click.stop class="field">
-                    <option v-for="c in containerNames" :key="c" :value="c">{{ c }}</option>
-                  </select>
-                  <a
-                    v-for="port in pod.ports"
-                    :key="port"
-                    class="tab"
-                    target="_blank"
-                    rel="noopener"
-                    title="Open this port in the browser"
-                    :href="`/forward/${clusterName}/pod/${pod.namespace}/${pod.name}/${port}/`"
-                    @click.stop
-                    ><ExternalLink :size="12" /> {{ port }}</a
-                  >
-                  <div :ref="(el) => (drillHead = el as HTMLElement)" class="flex items-center gap-2 ml-auto" />
-                  <span class="text-zinc-600 text-xs">e:shell d:describe c:copy name n:namespace esc</span>
-                  <button @click.stop="selectedPod = null" class="text-zinc-500 hover:text-zinc-300 ml-1" title="Close"><X :size="13" /></button>
-                </div>
-                <Describe v-if="drillMode === 'describe'" v-model:editing="editing" kind="pod" :namespace="pod.namespace" :name="pod.name" :head="drillHead" @gone="selectedPod = null" />
-                <div v-else class="overflow-auto max-h-96">
-                  <LogViewer v-if="drillMode === 'logs'" :namespace="pod.namespace" :pod="pod.name" :containers="containerNames" />
-                  <ExecTerminal v-else-if="execContainer" :path="socket(drillMode)" />
+                  <Describe v-if="drillMode === 'describe'" v-model:editing="editing" kind="pod" :namespace="pod.namespace" :name="pod.name" :head="drillHead" @gone="selectedPod = null" />
+                  <div v-else class="overflow-auto max-h-96">
+                    <LogViewer v-if="drillMode === 'logs'" :namespace="pod.namespace" :pod="pod.name" :containers="containerNames" />
+                    <ExecTerminal v-else-if="execContainer" :path="socket(drillMode)" />
+                  </div>
                 </div>
               </td>
             </tr>
