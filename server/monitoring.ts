@@ -79,11 +79,11 @@ function fire(id: string, level: "warning" | "critical", message: string) {
   }, config.alertNotifyDelay);
 }
 
-function resolve(id: string) {
+function resolve(id: string, replaced = false) {
   activeAlerts.delete(id);
   dismissedIds.delete(id);
   const message = store.clearNotified(id);
-  if (message) notify(`✅ RESOLVED: ${message}`);
+  if (message && !replaced) notify(`✅ RESOLVED: ${message}`);
 }
 
 export function dismissAlert(id: string): { ok: boolean; error?: string } {
@@ -115,9 +115,10 @@ async function notify(text: string) {
 }
 
 function level(prefix: string, crit: boolean, warn: boolean, msg: string) {
-  if (crit) fire(`${prefix}-crit`, "critical", msg);
-  else if (warn) fire(`${prefix}-warn`, "warning", msg);
-  else {
+  if (crit || warn) {
+    resolve(`${prefix}-${crit ? "warn" : "crit"}`, true);
+    fire(`${prefix}-${crit ? "crit" : "warn"}`, crit ? "critical" : "warning", msg);
+  } else {
     resolve(`${prefix}-crit`);
     resolve(`${prefix}-warn`);
   }
