@@ -25,11 +25,13 @@ function parseBlocks(lines: string[]) {
   const blocks = new Map<string, NonNullable<NginxAttack["rules"]>>();
   for (const line of lines) {
     if (!line.startsWith('{"transaction":')) continue;
-    const t = JSON.parse(line).transaction;
-    blocks.set(
-      `${t.client_ip}|${Date.parse(`${t.time_stamp} UTC`) / 1000}`,
-      t.messages.map((m: any) => ({ id: m.details.ruleId, message: m.message, data: m.details.data })),
-    );
+    try {
+      const t = JSON.parse(line).transaction;
+      blocks.set(
+        `${t.client_ip}|${Date.parse(`${t.time_stamp} UTC`) / 1000}`,
+        t.messages.map((m: any) => ({ id: m.details.ruleId, message: m.message, data: m.details.data })),
+      );
+    } catch {}
   }
   return blocks;
 }
