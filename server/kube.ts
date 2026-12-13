@@ -82,7 +82,7 @@ export async function kubeOptions(init: RequestInit = {}) {
 }
 
 export const kube = async (path: string, init?: RequestInit, timeout = config.k8sTimeout) =>
-  fetch(cluster().api + path, (await kubeOptions({ ...(timeout && { signal: AbortSignal.timeout(timeout) }), ...init })) as RequestInit);
+  fetch(cluster().api + path, (await kubeOptions({ ...(timeout ? { signal: AbortSignal.timeout(timeout) } : { timeout: false }), ...init })) as RequestInit);
 
 export async function k8sRead(path: string): Promise<any> {
   const res = await kube(path);
