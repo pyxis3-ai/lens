@@ -68,7 +68,8 @@ export function updateThreshold(id: string, warnValue: unknown, critValue: unkno
 }
 
 const activeAlerts = new Map<string, Alert>();
-const dismissedIds = new Set<string>();
+const dismissedIds = new Set(store.kept<string[]>("dismissed"));
+const saveDismissed = () => store.keep("dismissed", [...dismissedIds]);
 
 function fire(id: string, level: "warning" | "critical", message: string) {
   if (dismissedIds.has(id)) return;
@@ -84,7 +85,7 @@ function fire(id: string, level: "warning" | "critical", message: string) {
 
 function resolve(id: string, replaced = false) {
   activeAlerts.delete(id);
-  dismissedIds.delete(id);
+  if (dismissedIds.delete(id)) saveDismissed();
   const message = store.clearNotified(id);
   if (message && !replaced) notify(`✅ RESOLVED: ${message}`);
 }
@@ -92,6 +93,7 @@ function resolve(id: string, replaced = false) {
 export function dismissAlert(id: string): { ok: boolean; error?: string } {
   if (!activeAlerts.delete(id)) return { ok: false, error: "that alert is gone" };
   dismissedIds.add(id);
+  saveDismissed();
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
 }
@@ -119,6 +121,7 @@ async function notify(text: string) {
 
 function level(prefix: string, crit: boolean, warn: boolean, msg: string) {
   if (crit || warn) {
+    if (!crit && dismissedIds.has(`${prefix}-crit`)) dismissedIds.add(`${prefix}-warn`);
     resolve(`${prefix}-${crit ? "warn" : "crit"}`, true);
     fire(`${prefix}-${crit ? "crit" : "warn"}`, crit ? "critical" : "warning", msg);
   } else {
@@ -126,7 +129,11 @@ function level(prefix: string, crit: boolean, warn: boolean, msg: string) {
     resolve(`${prefix}-warn`);
   }
 }
-const levelCheck = (prefix: string, value: number, th: Threshold, msg: string) => level(prefix, value > th.crit, value > th.warn, msg);
+const raised = (id: string) => activeAlerts.has(id) || dismissedIds.has(id);
+function levelCheck(prefix: string, value: number, { warn, crit }: Threshold, msg: string) {
+  const held = raised(`${prefix}-crit`);
+  level(prefix, value > crit * (held ? config.alertClearRatio : 1), value > warn * (held || raised(`${prefix}-warn`) ? config.alertClearRatio : 1), msg);
+}
 const when = (id: string, on: boolean, severity: "warning" | "critical", msg: string) => (on ? fire(id, severity, msg) : resolve(id));
 const first = (pods: any[], of = (p: any) => p.name) => pods.slice(0, 3).map(of).join(", ");
 
@@ -134,7 +141,7 @@ function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   const t = thresholds;
   const loadPct = system.cpu.cores > 0 ? (system.cpu.load15 / system.cpu.cores) * 100 : 0;
 
-  levelCheck("cpu", system.cpu.percent, t.cpu, `CPU at ${system.cpu.percent}%`);
+  if (minuteCpu !== null) levelCheck("cpu", minuteCpu, t.cpu, `CPU at ${minuteCpu.toFixed(1)}% over the last minute`);
   levelCheck("mem", system.memory.percent, t.memory, `Memory at ${system.memory.percent}%`);
   levelCheck("disk", system.disk.percent, t.disk, `Disk at ${system.disk.percent}%`);
   levelCheck("load", loadPct, t.load, `Load ${system.cpu.load15} (${loadPct.toFixed(0)}% of ${system.cpu.cores} cores)`);
@@ -209,6 +216,7 @@ function loop(interval: number, fn: () => Promise<unknown>, label: string) {
 
 let lastAttackTs = store.lastAttack() * 1000;
 let minute: SystemMetrics[] = [];
+let minuteCpu: number | null = null;
 let latest: SystemMetrics | null = null;
 
 const evaluateHost = async () => when("reboot-required", !!(await machine())?.rebootRequired, "warning", "The server needs a reboot to finish its updates");
@@ -222,8 +230,9 @@ export function startMonitoring() {
       minute.push(system);
       if (minute.length * config.systemInterval < 60_000) return;
       const mean = (of: (s: SystemMetrics) => number) => minute.reduce((sum, s) => sum + of(s), 0) / minute.length;
+      minuteCpu = mean((s) => s.cpu.percent);
       store.saveMetrics({
-        cpu: mean((s) => s.cpu.percent),
+        cpu: minuteCpu,
         memory: mean((s) => s.memory.percent),
         disk: mean((s) => s.disk.percent),
         load: mean((s) => s.cpu.load1),

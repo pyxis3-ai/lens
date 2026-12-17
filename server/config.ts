@@ -50,6 +50,7 @@ export const config = {
   logSearchTimeout: 20_000,
   alertMatrix: { url: process.env.ALERT_MATRIX_URL || "", room: process.env.ALERT_MATRIX_ROOM || "", token: process.env.ALERT_MATRIX_TOKEN || "" },
   alertNotifyDelay: 60_000,
+  alertClearRatio: 0.9,
   geoipClaim: process.env.GEOIP_CLAIM || "",
   geoipReloadInterval: 6 * 3600_000,
   backupCronJob: process.env.BACKUP_CRONJOB || "",
