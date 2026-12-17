@@ -104,3 +104,11 @@ svg.lucide {
     @apply border-b border-zinc-800/30;
   }
 }
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
