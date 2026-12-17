@@ -14,12 +14,13 @@ import Heads from "./Heads";
 <template>
   <div>
     <div class="strip gap-1 mb-2">
-      <span class="text-zinc-500">EVENTS</span><span class="tab-count">{{ events.length }}</span>
+      <span class="text-zinc-500">EVENTS</span><span v-if="events" class="tab-count">{{ events.length }}</span>
     </div>
 
     <Failed :of="['events']" />
     <div>
-      <div v-if="!events.length" class="text-zinc-600 text-xs animate-pulse">loading...</div>
+      <div v-if="!events" class="text-zinc-600 text-xs animate-pulse">loading...</div>
+      <div v-else-if="!events.length" class="text-zinc-600 text-xs">No events.</div>
       <div v-else class="overflow-x-auto @container">
         <table class="data">
           <Heads :of="['AGE', 'TYPE', 'NS', 'OBJECT', 'REASON', 'MESSAGE']" />

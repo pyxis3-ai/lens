@@ -2,6 +2,7 @@ import { k8sGet, k8sRead, k8sWrite, kube, parseCpu, parseMem, Refused } from "./
 import { KINDS, listPath, meta, objectPath, resolve } from "./kinds";
 import { built, scan, usedBy, xray } from "./insight";
 import { attention, newestBuilds } from "./updates";
+import type { K8sEvent } from "../src/lib/types";
 
 const raw = async (kind: string) => (await k8sRead(listPath(KINDS[kind]))).items || [];
 const pod = (namespace: string, name: string) => objectPath(KINDS.pod, namespace, name);
@@ -107,19 +108,18 @@ export const k8s = {
     ((await k8sRead(`/api/v1/namespaces/${encodeURIComponent(namespace)}/pods?labelSelector=${encodeURIComponent(label)}`)).items || []).map((p: any) => p.metadata.name),
   patchNodeStatus: (name: string, status: any) => k8sWrite("PATCH", `${objectPath(KINDS.node, "", name)}/status`, { status }),
 
-  async events(limit = 50) {
+  async events() {
     return ((await k8sRead("/api/v1/events")).items || [])
-      .sort((a: any, b: any) => new Date(b.lastTimestamp || b.metadata.creationTimestamp || 0).getTime() - new Date(a.lastTimestamp || a.metadata.creationTimestamp || 0).getTime())
-      .slice(0, limit)
       .map((e: any) => ({
         namespace: e.metadata.namespace,
         type: e.type,
         reason: e.reason,
         message: e.message,
         object: `${e.involvedObject?.kind}/${e.involvedObject?.name}`,
-        time: e.lastTimestamp || e.metadata.creationTimestamp,
-        count: e.count || 1,
-      }));
+        time: e.series?.lastObservedTime || e.lastTimestamp || e.metadata.creationTimestamp,
+        count: e.series?.count || e.count || 1,
+      }))
+      .sort((a: K8sEvent, b: K8sEvent) => Date.parse(b.time) - Date.parse(a.time));
   },
 
   remove: async (kind: unknown, namespace: unknown, name: unknown, now: boolean) => k8sWrite("DELETE", objectPath(await resolve(kind), namespace, name), now ? { gracePeriodSeconds: 0 } : undefined),

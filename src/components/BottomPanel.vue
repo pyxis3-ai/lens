@@ -17,8 +17,9 @@ const TITLES = { alerts: "Alerts", health: "Health of every host", security: "Se
 const tabs = computed(() => [...(["alerts", "health", "security", "events", "logs"] as const), ...(hostAccess.value ? (["terminal"] as const) : [])]);
 const ExecTerminal = defineAsyncComponent(() => import("./ExecTerminal.vue"));
 const height = ref(320);
-const alertColor = computed(() => (activeAlerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
-const warnings = computed(() => events.value.filter((e) => e.type === "Warning").length);
+const alerts = computed(() => activeAlerts.value.filter((a) => !a.dismissed));
+const alertColor = computed(() => (alerts.value.some((a) => a.level === "critical") ? "text-red-400" : "text-amber-400"));
+const warnings = computed(() => events.value?.filter((e) => e.type === "Warning").length);
 const healthy = computed(() => services.value.filter((s) => s.ok).length);
 const terminalStarted = ref(false);
 watch(panelTab, (tab) => (terminalStarted.value ||= tab === "terminal"));
@@ -48,7 +49,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
     <div class="strip gap-1 px-2 sm:px-3 py-1 cursor-pointer" :title="panelTab ? 'Collapse' : 'Expand'" @click="panelTab = panelTab ? null : 'alerts'">
       <button v-for="t in tabs" :key="t" :title="TITLES[t]" class="tab" :class="{ 'tab-on': panelTab === t }" @click.stop="panelTab = panelTab === t ? null : t">
         <component :is="ICONS[t]" :size="14" />
-        <span v-if="t === 'alerts' && activeAlerts.length" :class="alertColor">{{ activeAlerts.length }}</span>
+        <span v-if="t === 'alerts' && alerts.length" :class="alertColor">{{ alerts.length }}</span>
         <span v-if="t === 'health' && services.length" :class="healthy === services.length ? 'text-emerald-500' : 'text-red-400'">{{ healthy }}/{{ services.length }}</span>
         <span v-if="t === 'events' && warnings" class="text-amber-400" title="Warning events">{{ warnings }}</span>
         <span v-if="t === 'security' && security?.totalBanned" class="text-red-300" title="Addresses banned now">{{ security.totalBanned }}</span>

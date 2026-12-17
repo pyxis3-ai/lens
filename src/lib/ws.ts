@@ -14,7 +14,7 @@ export const connected = ref(false);
 
 export const attacks = ref<NginxAttack[]>([]);
 export const attackStats = ref<{ last1h: number; last24h: number; topIPs: { ip: string; c: number }[]; topPaths: { uri: string; c: number }[] } | null>(null);
-export const events = ref<K8sEvent[]>([]);
+export const events = ref<K8sEvent[] | null>(null);
 export const findings = ref<Finding[] | null>(null);
 export const lists = reactive<Record<string, any[]>>({});
 export const nodes = computed<Node[]>(() => lists.node ?? []);
@@ -119,7 +119,7 @@ const whatOf = (kind: string) => KIND_TABS.find((t) => t.kind === kind)?.what ??
 export const loadKind = (kind: string) => loadInto(toRef(lists, kind), `/api/list?kind=${encodeURIComponent(kind)}`, whatOf(kind));
 export const LIST_NAMES = KIND_TABS.map((t) => t.what);
 
-const loadEvents = () => loadInto(events, "/api/events?limit=200", "events");
+const loadEvents = () => loadInto(events, "/api/events", "events");
 
 export const loadScan = () => loadInto(findings, "/api/scan", "the scan");
 const loadPanel = () => panelTab.value === "security" && loadAttacks();
@@ -181,7 +181,7 @@ export async function loadLLM(force = false) {
   llmLoading.value = false;
 }
 
-export const dismissAlert = (id: string) => act("Dismissing the alert", () => postJson("/api/alerts/dismiss", { id }), true);
+export const dismissAlert = (id: string, dismissed: boolean) => act(dismissed ? "Dismissing the alert" : "Bringing the alert back", () => postJson("/api/alerts/dismiss", { id, dismissed }), true);
 export const saveThreshold = (id: string, warn: number, crit: number) =>
   act(
     `Saving the ${id} thresholds`,

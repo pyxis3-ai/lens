@@ -27,7 +27,7 @@ function parseFail2ban(log: string, bannedNow = ""): SecuritySummary["fail2ban"]
   return Object.fromEntries(
     Object.entries(jails).map(([name, j]) => [
       name,
-      { banned: j.banned.size, totalBanned: j.totalBanned, bannedIPs: [...j.banned], probes: j.probes, uniqueProbeIPs: j.probeIPs.size, probeIPs: [...j.probeIPs].slice(0, 50) },
+      { banned: j.banned.size, totalBanned: j.totalBanned, bannedIPs: [...j.banned], probes: j.probes, uniqueProbeIPs: j.probeIPs.size, probeIPs: [...j.probeIPs].slice(-50).reverse() },
     ]),
   );
 }

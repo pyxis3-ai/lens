@@ -83,7 +83,7 @@ export type SecuritySummary = { fail2ban: Record<string, Fail2banJail>; totalBan
 export type NginxAttack = { time: string; ip: string; method: string; uri: string; status: number; host: string; ua: string; rules?: { id: string; message: string; data: string }[] };
 export type ServiceHealth = { name: string; host: string; namespace: string; status: number; ok: boolean; latency: number; error?: string };
 export type K8sEvent = { namespace: string; type: string; reason: string; message: string; object: string; time: string; count: number };
-export type Alert = { id: string; level: "warning" | "critical"; message: string; ts: number };
+export type Alert = { id: string; level: "warning" | "critical"; message: string; ts: number; dismissed: boolean };
 
 export type NginxStats = {
   requestsTotal: number;

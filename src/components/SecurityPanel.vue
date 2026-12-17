@@ -68,7 +68,7 @@ import Heads from "./Heads";
                   </table>
                 </div>
                 <div v-if="jail.probeIPs.length">
-                  <div class="text-zinc-500 mb-0.5">recent attempts from ({{ jail.uniqueProbeIPs }})</div>
+                  <div class="text-zinc-500 mb-0.5">recent attempts from ({{ jail.probeIPs.length < jail.uniqueProbeIPs ? `latest ${jail.probeIPs.length} of ` : "" }}{{ jail.uniqueProbeIPs }})</div>
                   <table class="data">
                     <tbody>
                       <tr v-for="ip in jail.probeIPs" :key="ip" class="row-hover">

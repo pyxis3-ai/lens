@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, X, Pencil, OctagonAlert, TriangleAlert } from "@lucide/vue";
+import { BellOff, BellRing, Check, X, Pencil, OctagonAlert, TriangleAlert } from "@lucide/vue";
 import { ref, computed } from "vue";
 import { activeAlerts, dismissAlert, alertThresholds, saveThreshold } from "../lib/ws";
 import Failed from "./Failed.vue";
@@ -9,7 +9,7 @@ const editWarn = ref(0);
 const editCrit = ref(0);
 
 const critical = (a: { level: string }) => Number(a.level === "critical");
-const sorted = computed(() => [...activeAlerts.value].sort((a, b) => critical(b) - critical(a) || b.ts - a.ts));
+const sorted = computed(() => [...activeAlerts.value].sort((a, b) => Number(a.dismissed) - Number(b.dismissed) || critical(b) - critical(a) || b.ts - a.ts));
 const startEdit = (id: string, warn: number, crit: number) => ([editId.value, editWarn.value, editCrit.value] = [id, warn, crit]);
 const saveEdit = async () => editId.value && (await saveThreshold(editId.value, editWarn.value, editCrit.value)) && (editId.value = "");
 </script>
@@ -18,10 +18,12 @@ const saveEdit = async () => editId.value && (await saveThreshold(editId.value, 
   <div class="space-y-3">
     <div class="space-y-0.5">
       <div v-if="!sorted.length" class="text-zinc-600">No alerts.</div>
-      <div v-for="a in sorted" :key="a.id" class="flex items-center gap-2" :class="a.level === 'critical' ? 'text-red-400' : 'text-amber-400'">
+      <div v-for="a in sorted" :key="a.id" class="flex items-center gap-2" :class="a.dismissed ? 'text-zinc-500' : a.level === 'critical' ? 'text-red-400' : 'text-amber-400'">
         <component :is="a.level === 'critical' ? OctagonAlert : TriangleAlert" :size="13" class="shrink-0" />
         <span class="flex-1">{{ a.message }}</span>
-        <button @click="dismissAlert(a.id)" class="icon-btn" title="Dismiss until it clears"><X :size="13" /></button>
+        <button @click="dismissAlert(a.id, !a.dismissed)" class="icon-btn" :title="a.dismissed ? 'Dismissed until it clears. Bring it back' : 'Dismiss until it clears'">
+          <component :is="a.dismissed ? BellRing : BellOff" :size="13" />
+        </button>
       </div>
     </div>
 

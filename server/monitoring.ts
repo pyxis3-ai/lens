@@ -67,19 +67,18 @@ export function updateThreshold(id: string, warnValue: unknown, critValue: unkno
   return { ok: true };
 }
 
-const activeAlerts = new Map<string, Alert>();
+const activeAlerts = new Map<string, Omit<Alert, "dismissed">>();
 const dismissedIds = new Set(store.kept<string[]>("dismissed"));
 const saveDismissed = () => store.keep("dismissed", [...dismissedIds]);
 
 function fire(id: string, level: "warning" | "critical", message: string) {
-  if (dismissedIds.has(id)) return;
   const active = activeAlerts.get(id);
   if (active) return void (active.message = message);
   const alert = { id, level, message, ts: Date.now() };
   activeAlerts.set(id, alert);
   console.log(`[ALERT ${level.toUpperCase()}] ${message}`);
   setTimeout(() => {
-    if (activeAlerts.get(id) === alert && store.markNotified(id, alert.message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${alert.message}`);
+    if (activeAlerts.get(id) === alert && !dismissedIds.has(id) && store.markNotified(id, alert.message)) notify(`${level === "critical" ? "🔴" : "⚠️"} ${level.toUpperCase()}: ${alert.message}`);
   }, config.alertNotifyDelay);
 }
 
@@ -90,9 +89,10 @@ function resolve(id: string, replaced = false) {
   if (message && !replaced) notify(`✅ RESOLVED: ${message}`);
 }
 
-export function dismissAlert(id: string): { ok: boolean; error?: string } {
-  if (!activeAlerts.delete(id)) return { ok: false, error: "that alert is gone" };
-  dismissedIds.add(id);
+export function dismissAlert(id: string, dismissed: boolean): { ok: boolean; error?: string } {
+  if (!activeAlerts.has(id)) return { ok: false, error: "that alert is gone" };
+  if (dismissed) dismissedIds.add(id);
+  else dismissedIds.delete(id);
   saveDismissed();
   broadcast("alerts", getActiveAlerts());
   return { ok: true };
@@ -135,7 +135,7 @@ function levelCheck(prefix: string, value: number, { warn, crit }: Threshold, ms
   level(prefix, value > crit * (held ? config.alertClearRatio : 1), value > warn * (held || raised(`${prefix}-warn`) ? config.alertClearRatio : 1), msg);
 }
 const when = (id: string, on: boolean, severity: "warning" | "critical", msg: string) => (on ? fire(id, severity, msg) : resolve(id));
-const first = (pods: any[], of = (p: any) => p.name) => pods.slice(0, 3).map(of).join(", ");
+const first = (pods: any[], of = (p: any) => p.name) => pods.slice(0, 3).map(of).join(", ") + (pods.length > 3 ? ` and ${pods.length - 3} more` : "");
 
 function evaluateAlerts(system: SystemMetrics, pods: any[]) {
   const t = thresholds;
@@ -187,7 +187,7 @@ async function publishSteal(s: Steal) {
   }
 }
 
-const getActiveAlerts = (): Alert[] => [...activeAlerts.values()];
+const getActiveAlerts = (): Alert[] => [...activeAlerts.values()].map((a) => ({ ...a, dismissed: dismissedIds.has(a.id) }));
 
 async function checkCertExpiry() {
   const certs = new Map<string, any>((await k8s.list("certificate")).filter((c: any) => c.notAfter).map((c: any) => [`cert-${c.namespace}/${c.name}`, c]));

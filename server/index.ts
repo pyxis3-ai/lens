@@ -116,7 +116,7 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
       const options = { container, tail: clampInt(q.get("tail"), 200, 1, 5000), previous: q.get("previous") === "1", timestamps: q.get("timestamps") === "1" };
       return Response.json({ namespace, pod, lines: await k8s.podLogs(namespace, pod, options) });
     }
-    if (path === "/api/events") return Response.json(await k8s.events(clampInt(q.get("limit"), 50, 1, 200)));
+    if (path === "/api/events") return Response.json(await k8s.events());
     if (path === "/api/security/nginx") return Response.json(await nginx.attacks(clampInt(q.get("lines"), 100, 1, 500)));
     if (path === "/api/llm") return Response.json(await llm.endpoints(q.get("force") === "1"));
     if (path === "/api/history") return Response.json(store.metricsHistory(clampInt(q.get("hours"), 24, 1, 24 * config.retentionDays)));
@@ -159,7 +159,7 @@ async function answer(req: Request, url: URL, forward: RegExpMatchArray | null):
     if (path === "/api/security/unban" && config.hostAccess) return JAIL.test(body.jail) && isIP(body.ip) ? Response.json(await security.unban(body.jail, body.ip)) : bad();
     if (path === "/api/disk/scan" && config.hostAccess) return Response.json({ ok: true, started: disk.scan() });
     if (path === "/api/disk/prune" && config.hostAccess) return Response.json(await disk.prune());
-    if (path === "/api/alerts/dismiss") return hasId ? Response.json(dismissAlert(id)) : bad();
+    if (path === "/api/alerts/dismiss") return hasId ? Response.json(dismissAlert(id, body.dismissed === true)) : bad();
     if (path === "/api/alerts/thresholds") return hasId ? Response.json(updateThreshold(id, body.warn, body.crit)) : bad();
   }
 
